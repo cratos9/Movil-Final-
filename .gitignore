@@ -1,0 +1,174 @@
+
+############################################
+# BACKEND - FASTAPI / PYTHON / WSL
+############################################
+
+# Entornos virtuales
+Backend/.venv/
+Backend/venv/
+Backend/env/
+Backend/ENV/
+
+# Variables de entorno y secretos
+Backend/.env
+Backend/.env.*
+!Backend/.env.example
+
+# Python cache
+Backend/__pycache__/
+Backend/**/*.py[cod]
+Backend/*.py[cod]
+Backend/.pytest_cache/
+Backend/.mypy_cache/
+Backend/.ruff_cache/
+Backend/.hypothesis/
+Backend/.tox/
+Backend/.nox/
+
+# Cobertura y testing
+Backend/.coverage
+Backend/.coverage.*
+Backend/htmlcov/
+Backend/coverage.xml
+Backend/test-results/
+
+# Distribución y paquetes
+Backend/build/
+Backend/dist/
+Backend/*.egg-info/
+Backend/wheels/
+
+# Jupyter
+Backend/.ipynb_checkpoints/
+
+# Logs
+Backend/*.log
+Backend/logs/
+Backend/**/*.log
+
+# Bases de datos locales
+Backend/*.db
+Backend/*.sqlite
+Backend/*.sqlite3
+Backend/**/*.db
+Backend/**/*.sqlite
+Backend/**/*.sqlite3
+
+# Archivos temporales
+Backend/*.tmp
+Backend/*.bak
+Backend/**/*.tmp
+Backend/**/*.bak
+
+# PyInstaller
+Backend/*.spec
+
+
+############################################
+# MOBILE - ANDROID / KOTLIN
+############################################
+
+# Archivos generados por Gradle
+Mobile/.gradle/
+Mobile/**/build/
+Mobile/.kotlin/
+
+# Configuración local
+Mobile/local.properties
+
+# Android Studio
+Mobile/.idea/
+Mobile/*.iml
+Mobile/**/.DS_Store
+
+# APK y AAB generados
+Mobile/**/*.apk
+Mobile/**/*.aab
+
+# Archivos de compilación
+Mobile/captures/
+Mobile/outputs/
+Mobile/.externalNativeBuild/
+Mobile/.cxx/
+
+# Archivos de caché de Kotlin
+Mobile/**/.kotlin/
+
+# Archivos temporales
+Mobile/**/*.tmp
+Mobile/**/*.bak
+
+# Firmas y claves privadas
+Mobile/*.jks
+Mobile/*.keystore
+Mobile/**/*.jks
+Mobile/**/*.keystore
+
+# Configuraciones sensibles de firma
+Mobile/keystore.properties
+Mobile/signing.properties
+
+# Archivos de configuración local adicionales
+Mobile/local.properties.*
+
+# Google Services - configuración con credenciales del proyecto
+Mobile/**/google-services.json
+
+
+############################################
+# VISUAL STUDIO CODE
+############################################
+
+# Configuración personal del editor
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Historial local
+.history/
+
+
+############################################
+# SISTEMA OPERATIVO
+############################################
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.nfs*
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Archivos temporales generales
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.orig
+
+
+############################################
+# LOGS GENERALES
+############################################
+
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+
+############################################
+# ARCHIVOS DE IDE Y DEPURACIÓN
+############################################
+
+*.stackdump
+*.dump
