@@ -8,10 +8,13 @@ class Settings(BaseSettings):
     redis_url: str
     redis_cache_expire: int
     secret_key: str
+    access_token_expire_minutes: int
+    refresh_token_expire_days: int
     jwt_algorithm: str
     jwt_issuer: str
     jwt_audience: str
     encryption_key: str
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", case_sensitive=False)
+    log_level: str
+    model_config = SettingsConfigDict(env_file="../.env", env_file_encoding="utf-8", case_sensitive=False)
     
 settings = Settings()
