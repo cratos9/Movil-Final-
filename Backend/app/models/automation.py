@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from sqlalchemy import String, Boolean, DateTime, ForeignKey, Enum as SAEnum, UniqueConstraint, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
-from app.database.base import Base
-from app.models.enums import AutomationType, ExecutionStatus
+from database.base import Base
+from models.enums import AutomationType, ExecutionStatus
 
 def utcnow():
     return datetime.now(timezone.utc)

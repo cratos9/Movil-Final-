@@ -4,8 +4,8 @@ from decimal import Decimal
 from sqlalchemy import String, Text, DateTime, ForeignKey, Numeric, Integer, CheckConstraint, Index, UniqueConstraint, Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
-from app.database.base import Base
-from app.models.enums import TicketType, TicketStatus, TicketPriority
+from database.base import Base
+from models.enums import TicketType, TicketStatus, TicketPriority
 
 def utcnow():
     return datetime.now(timezone.utc)
