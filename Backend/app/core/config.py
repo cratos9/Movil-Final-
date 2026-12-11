@@ -1,4 +1,7 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     app_name: str
@@ -15,6 +18,6 @@ class Settings(BaseSettings):
     jwt_audience: str
     encryption_key: str
     log_level: str
-    model_config = SettingsConfigDict(env_file="../.env", env_file_encoding="utf-8", case_sensitive=False)
-    
+    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_file_encoding="utf-8", case_sensitive=False)
+
 settings = Settings()
