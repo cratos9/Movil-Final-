@@ -9,15 +9,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.appscrum.core.designsystem.theme.workflowAccent
-import org.json.JSONObject
+import com.example.appscrum.data.remote.dto.team.EntradaDto
+import com.example.appscrum.data.remote.dto.team.TareaDto
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -39,10 +40,10 @@ internal fun duracion(minutos: Int): String = when {
     else -> "${minutos / 60} h ${minutos % 60} min"
 }
 
-internal fun detalleTiempo(entrada: JSONObject): String {
-    if (entrada.isNull("ended_at")) return "En curso"
-    val segundos = entrada.optInt("elapsed_seconds")
-    val minutos = entrada.getInt("reported_minutes")
+internal fun detalleTiempo(entrada: EntradaDto): String {
+    if (entrada.fin == null) return "En curso"
+    val segundos = entrada.segundos ?: 0
+    val minutos = entrada.minutos
     return when {
         minutos > 0 -> duracion(minutos)
         segundos == 0 -> "Menos de 1 s"
@@ -76,10 +77,10 @@ internal fun Estado(texto: String) {
 }
 
 @Composable
-internal fun Resumen(tareas: List<JSONObject>) {
+internal fun Resumen(tareas: List<TareaDto>) {
     val accent = MaterialTheme.workflowAccent
-    val total = tareas.sumOf { it.getInt("minutes") }
-    val proyectos = tareas.map { it.getString("project") }.distinct()
+    val total = tareas.sumOf { it.minutes }
+    val proyectos = tareas.map { it.project }.distinct()
     Surface(shape = RoundedCornerShape(22.dp), color = accent.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
