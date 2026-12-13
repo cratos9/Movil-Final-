@@ -1,5 +1,7 @@
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, status, File, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.responses import FileResponse
+from schemas.auth import ProfileImageResponse
 from database.base import get_db
 from schemas.auth import UserRegister, UserLogin, LoginUserData, LoginResponse, UserProfileResponse, UserProfileUpdate, RefreshTokenRequest, RefreshTokenResponse
 from api.dependencies.auth import get_current_user
@@ -118,3 +120,59 @@ async def refresh_tokens(request: Request, data: RefreshTokenRequest, db: AsyncS
 async def deactivate_my_account(request: Request, db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
     logger.info("Solicitud de desactivación de cuenta | user_id=%s", current_user.id)
     await auth_service.deactivate_account(db, current_user)
+
+@router.get(
+    "/profile/image",
+    response_class=FileResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Obtener imagen de perfil",
+    description="Devuelve la imagen de perfil del usuario autenticado o la imagen predeterminada.",
+    responses={
+        401: {"description": "Token de autenticación requerido o inválido"},
+        403: {"description": "Cuenta desactivada"},
+        429: {"description": "Demasiadas solicitudes"},
+    }
+)
+@limiter.limit("20/minute")
+async def get_my_profile_picture(request: Request, current_user=Depends(get_current_user)):
+    logger.info("Solicitud de imagen de perfil | user_id=%s", current_user.id)
+    image_path = await auth_service.get_profile_picture(current_user)
+    return FileResponse(path=image_path, media_type="image/png")
+
+@router.post(
+    "/profile/image",
+    response_model=ProfileImageResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Actualizar imagen de perfil",
+    description="Permite subir una imagen de perfil en formato PNG, JPEG o WEBP.",
+    responses={
+        401: {"description": "Token de autenticación requerido o inválido"},
+        403: {"description": "Cuenta desactivada"},
+        413: {"description": "Imagen demasiado grande"},
+        415: {"description": "Formato de imagen no permitido"},
+        422: {"description": "Imagen inválida"},
+        429: {"description": "Demasiadas solicitudes"},
+    }
+)
+@limiter.limit("5/minute")
+async def upload_my_profile_picture(request: Request, file: UploadFile = File(...), db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
+    logger.info("Solicitud de actualización de imagen de perfil | user_id=%s", current_user.id)
+    filename = await auth_service.upload_profile_picture(db, current_user, file)
+    return ProfileImageResponse(message="Imagen de perfil actualizada correctamente", image_url="/api/v1/auth/profile/image")
+
+@router.delete(
+    "/profile/image",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eliminar imagen de perfil",
+    description="Elimina la imagen personalizada y restaura default.png.",
+    responses={
+        400: {"description": "El usuario ya utiliza la imagen predeterminada"},
+        401: {"description": "Token de autenticación requerido o inválido"},
+        403: {"description": "Cuenta desactivada"},
+        429: {"description": "Demasiadas solicitudes"},
+    }
+)
+@limiter.limit("5/minute")
+async def delete_my_profile_picture(request: Request, db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
+    logger.info("Solicitud de eliminación de imagen de perfil | user_id=%s", current_user.id)
+    await auth_service.delete_profile_picture(db, current_user)
