@@ -1,4 +1,3 @@
-
 package com.example.appscrum.presentation.navigation
 
 import androidx.compose.foundation.layout.Column
@@ -14,6 +13,8 @@ import com.example.appscrum.presentation.auth.LoginScreen
 import com.example.appscrum.presentation.auth.RegisterScreen
 import com.example.appscrum.presentation.auth.ProfileScreen
 import com.example.appscrum.presentation.auth.EditProfileScreen
+import com.example.appscrum.presentation.theme.ThemeSettingsScreen
+import com.example.appscrum.presentation.theme.ThemeViewModel
 
 private object Routes {
     const val LOGIN = "login"
@@ -21,17 +22,15 @@ private object Routes {
     const val HOME = "home"
     const val PROFILE = "profile"
     const val EDIT_PROFILE = "edit_profile"
+    const val SETTINGS = "settings"
 }
 
 @Composable
-fun AuthNavigation() {
+fun AuthNavigation(themeViewModel: ThemeViewModel) {
     val navController = rememberNavController()
     val authViewModel: AuthViewModel = viewModel()
 
-    NavHost(
-        navController = navController,
-        startDestination = Routes.LOGIN
-    ) {
+    NavHost(navController = navController, startDestination = Routes.LOGIN) {
         composable(Routes.LOGIN) {
             LoginScreen(
                 viewModel = authViewModel,
@@ -55,12 +54,7 @@ fun AuthNavigation() {
                 viewModel = authViewModel,
                 onRegisterSuccess = {
                     authViewModel.clearMessages()
-
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.REGISTER) {
-                            inclusive = true
-                        }
-                    }
+                    navController.navigate(Routes.LOGIN) { popUpTo(Routes.REGISTER) { inclusive = true } }
                 },
                 onLoginClick = {
                     authViewModel.clearMessages()
@@ -71,17 +65,11 @@ fun AuthNavigation() {
 
         composable(Routes.HOME) {
             HomePlaceholder(
-                onProfile = {
-                    navController.navigate(Routes.PROFILE)
-                },
+                onProfile = { navController.navigate(Routes.PROFILE) },
+                onSettings = { navController.navigate(Routes.SETTINGS) },
                 onLogout = {
                     authViewModel.logout()
-
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.HOME) {
-                            inclusive = true
-                        }
-                    }
+                    navController.navigate(Routes.LOGIN) { popUpTo(Routes.HOME) { inclusive = true } }
                 }
             )
         }
@@ -89,45 +77,31 @@ fun AuthNavigation() {
         composable(Routes.PROFILE) {
             ProfileScreen(
                 viewModel = authViewModel,
-                onEditProfile = {
-                    navController.navigate(Routes.EDIT_PROFILE)
-                },
+                onEditProfile = { navController.navigate(Routes.EDIT_PROFILE) },
                 onAccountDeactivated = {
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.HOME) {
-                            inclusive = true
-                        }
+                    navController.navigate(Routes.LOGIN) { popUpTo(Routes.HOME) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
             )
         }
 
-        composable(Routes.EDIT_PROFILE) {
-            EditProfileScreen(
-                viewModel = authViewModel,
-                onUpdateSuccess = {
-                    navController.popBackStack()
-                }
-            )
+        composable(Routes.EDIT_PROFILE) { EditProfileScreen(viewModel = authViewModel, onUpdateSuccess = { navController.popBackStack() }) }
+        composable(Routes.SETTINGS) {
+            Column {
+                Button(onClick = { navController.popBackStack() }) { Text("Regresar") }
+                ThemeSettingsScreen(viewModel = themeViewModel)
+            }
         }
     }
 }
 
 @Composable
-private fun HomePlaceholder(
-    onProfile: () -> Unit,
-    onLogout: () -> Unit
-) {
+private fun HomePlaceholder(onProfile: () -> Unit, onSettings: () -> Unit, onLogout: () -> Unit) {
     Column {
         Text("Sesión iniciada correctamente")
-
-        Button(onClick = onProfile) {
-            Text("Mi perfil")
-        }
-
-        Button(onClick = onLogout) {
-            Text("Cerrar sesión")
-        }
+        Button(onClick = onProfile) { Text("Mi perfil") }
+        Button(onClick = onSettings) { Text("Apariencia") }
+        Button(onClick = onLogout) { Text("Cerrar sesión") }
     }
 }
