@@ -1,6 +1,5 @@
 package com.example.appscrum.core.notifications
 
-import com.example.appscrum.data.repository.Conexion
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,20 +9,20 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.appscrum.MainActivity
+import com.example.appscrum.data.repository.EquipoRepository
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
 
 class Mensajeria : FirebaseMessagingService() {
     companion object {
-        @Volatile internal var sesion: Conexion? = null
+        @Volatile internal var sesion: EquipoRepository? = null
     }
 
     override fun onNewToken(token: String) {
         val api = sesion ?: return
         runCatching {
-            runBlocking { api.pedir("devices/fcm-token", "POST", JSONObject().put("token", token)) }
+            runBlocking { api.registrar(token) }
         }
     }
 
