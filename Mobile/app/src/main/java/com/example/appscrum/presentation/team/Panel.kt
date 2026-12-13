@@ -6,6 +6,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
+import com.example.appscrum.core.designsystem.theme.workflowAccent
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
@@ -32,6 +34,7 @@ internal fun Panel(
     apariencia: () -> Unit,
     salir: () -> Unit
 ) {
+    val accent = MaterialTheme.workflowAccent
     val contexto = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var tareas by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -113,7 +116,11 @@ internal fun Panel(
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(desplazamiento)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
                     Text("AppScrum", Modifier.weight(1f), color = acento, fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge)
                     TextButton(colors = ButtonDefaults.textButtonColors(contentColor = acento), onClick = { ejecutar { cargar(api) } }, enabled = !ocupado) { Text("Actualizar") }
@@ -146,11 +153,11 @@ internal fun Panel(
                         }
                     }
                 }
-                if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth(), color = acento, trackColor = MaterialTheme.colorScheme.surfaceVariant)
                 if (mensaje.isNotEmpty()) Text(mensaje, color = MaterialTheme.colorScheme.error)
                 Text(listOf("Mis tareas", "Sprints", "Avisos")[seccion],
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(correo.trim(), color = gris, style = MaterialTheme.typography.bodySmall)
+                Text(correo.trim(), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodySmall)
                 when (seccion) {
                     0 -> {
                         Resumen(tareas)
@@ -160,7 +167,7 @@ internal fun Panel(
                             }?.getString("title") ?: "Tarea asignada") {
                                 Cronometro(reloj.getString("started_at"))
 
-                                Button(onClick = { ejecutar {
+                                Button(colors = ButtonDefaults.buttonColors(containerColor = accent.primary), onClick = { ejecutar {
                                     api.pedir("time-entries/${reloj.getString("id")}/finish", "POST")
                                     cargar(api)
                                 } }) { Text("Detener y guardar") }
@@ -231,7 +238,7 @@ internal fun Panel(
                         }
                     }
                     else -> {
-                        Text(estadoPush, color = gris, style = MaterialTheme.typography.bodySmall)
+                        Text(estadoPush, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodySmall)
                         preferencias?.let { opciones ->
                             Tarjeta("Preferencias", "Avisos del sistema") {
                                 listOf("push_critical_bug" to "Bugs críticos",
@@ -240,6 +247,9 @@ internal fun Panel(
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Text(etiqueta, Modifier.weight(1f))
                                         Switch(checked = opciones.getBoolean(campo), enabled = !ocupado,
+                                            colors = SwitchDefaults.colors(checkedTrackColor = accent.primary,
+                                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                                checkedBorderColor = acento),
                                             onCheckedChange = { nuevo -> ejecutar {
                                                 preferencias = JSONObject(api.pedir("users/me/notification-preferences",
                                                     "PATCH", JSONObject().put(campo, nuevo)))
@@ -296,6 +306,7 @@ private fun TarjetaTarea(
     guardar: (Int, () -> Unit) -> Unit,
 ) {
     val foco = androidx.compose.ui.platform.LocalFocusManager.current
+    val accent = MaterialTheme.workflowAccent
     var valor by remember { mutableStateOf("") }
     val minutos = tarea.getInt("minutes")
     var expandida by remember { mutableStateOf(false) }
@@ -335,9 +346,13 @@ private fun TarjetaTarea(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(valor, { valor = it.filter(Char::isDigit).take(4) },
                         Modifier.weight(1f), label = { Text("Minutos") }, singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedLabelColor = acento, focusedBorderColor = acento, cursorColor = acento
+                        ),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-                    Button(enabled = (valor.toIntOrNull() ?: 0) in 1..1440 && !ocupado, onClick = {
+                    Button(colors = ButtonDefaults.buttonColors(containerColor = accent.primary),
+                        enabled = (valor.toIntOrNull() ?: 0) in 1..1440 && !ocupado, onClick = {
                         guardar(valor.toInt()) {
                             valor = ""
                             expandida = false
