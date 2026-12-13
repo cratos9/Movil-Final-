@@ -9,7 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -17,6 +16,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.appscrum.core.designsystem.theme.workflowAccent
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -24,9 +24,11 @@ import java.util.TimeZone
 
 internal val acento: Color
     @Composable get() {
-        val colores = MaterialTheme.colorScheme
-        return if (colores.surface.luminance() < 0.3f)
-            lerp(colores.primary, colores.primaryContainer, 0.7f) else colores.primary
+        val accent = MaterialTheme.workflowAccent
+        val fondo = MaterialTheme.colorScheme.surface.luminance()
+        if (fondo >= 0.3f) return accent.primary
+        val contraste = (accent.tertiary.luminance() + 0.05f) / (fondo + 0.05f)
+        return if (contraste >= 4.5f) accent.tertiary else accent.quaternary
     }
 internal val tinta: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 internal val gris: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -60,11 +62,12 @@ internal fun horaLocal(utc: String, zona: TimeZone = TimeZone.getDefault()): Str
 
 @Composable
 internal fun Estado(texto: String) {
+    val accent = MaterialTheme.workflowAccent
     val color = when (texto) {
-        "En revisión" -> MaterialTheme.colorScheme.tertiary
-        "Por hacer" -> MaterialTheme.colorScheme.secondary
+        "En revisión" -> accent.tertiary
+        "Por hacer" -> accent.secondary
         "Cerrado", "Leído" -> gris
-        else -> acento
+        else -> accent.primary
     }
     Surface(shape = RoundedCornerShape(8.dp), color = color.copy(alpha = .10f)) {
         Text(texto, Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -74,15 +77,16 @@ internal fun Estado(texto: String) {
 
 @Composable
 internal fun Resumen(tareas: List<JSONObject>) {
+    val accent = MaterialTheme.workflowAccent
     val total = tareas.sumOf { it.getInt("minutes") }
     val proyectos = tareas.map { it.getString("project") }.distinct()
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(22.dp), color = accent.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Tiempo en tareas activas", style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                color = MaterialTheme.colorScheme.onPrimary)
             Text(duracion(total), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .18f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (proyectos.size == 1) proyectos.first() else "${proyectos.size} proyectos",
                     Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -95,16 +99,21 @@ internal fun Resumen(tareas: List<JSONObject>) {
 
 @Composable
 internal fun Navegacion(actual: Int, pendientes: Int, elegir: (Int) -> Unit) {
+    val accent = MaterialTheme.workflowAccent
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp, windowInsets = WindowInsets(0)) {
         listOf("Tiempo", "Sprints", "Avisos").forEachIndexed { i, nombre ->
             NavigationBarItem(selected = actual == i, onClick = { elegir(i) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = acento,
-                    selectedTextColor = acento, indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = accent.primary,
+                    selectedTextColor = acento, indicatorColor = accent.quaternary,
                     unselectedIconColor = gris, unselectedTextColor = gris),
                 label = { Text(nombre) },
                 icon = {
                     BadgedBox(badge = {
-                        if (i == 2 && pendientes > 0) Badge { Text(pendientes.toString()) }
+                        if (i == 2 && pendientes > 0) {
+                            Badge(containerColor = accent.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                                Text(pendientes.toString())
+                            }
+                        }
                     }) {
                         val color = LocalContentColor.current
                         Canvas(Modifier.size(24.dp)) {
