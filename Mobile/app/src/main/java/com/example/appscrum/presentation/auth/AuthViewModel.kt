@@ -35,6 +35,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val sessionManager = SessionManager(application)
     private val repository = AuthRepository(sessionManager)
+    internal val equipo = com.example.appscrum.data.repository.Conexion(sessionManager, repository)
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 

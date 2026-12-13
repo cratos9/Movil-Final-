@@ -1,9 +1,15 @@
 plugins {
+    id("com.google.gms.google-services") version "4.4.4" apply false
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
+val servidorLocal = providers.gradleProperty("appscrumLocal").orNull.toBoolean()
+
 android {
+    buildToolsVersion = "37.0.0"
     namespace = "com.example.appscrum"
     compileSdk {
         version = release(37)
@@ -20,7 +26,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "SERVIDOR_LOCAL", servidorLocal.toString())
+        }
         release {
+            buildConfigField("boolean", "SERVIDOR_LOCAL", "false")
             optimization {
                 enable = false
             }
@@ -32,10 +42,13 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
 dependencies {
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

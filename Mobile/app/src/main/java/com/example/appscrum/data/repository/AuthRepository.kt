@@ -39,7 +39,7 @@ class AuthRepository(private val sessionManager: SessionManager, private val aut
     }
 
 
-    private suspend fun <T> executeWithRefresh(accessToken: String, request: suspend (String) -> T): T {
+    internal suspend fun <T> executeWithRefresh(accessToken: String, request: suspend (String) -> T): T {
 
         try {
             return request(accessToken)

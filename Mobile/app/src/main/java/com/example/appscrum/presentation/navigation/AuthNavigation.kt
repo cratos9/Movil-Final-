@@ -1,9 +1,15 @@
 package com.example.appscrum.presentation.navigation
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import com.example.appscrum.presentation.team.Panel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -30,7 +36,7 @@ fun AuthNavigation(themeViewModel: ThemeViewModel) {
     val navController = rememberNavController()
     val authViewModel: AuthViewModel = viewModel()
 
-    NavHost(navController = navController, startDestination = Routes.LOGIN) {
+    NavHost(navController = navController, startDestination = Routes.LOGIN, modifier = Modifier.safeDrawingPadding()) {
         composable(Routes.LOGIN) {
             LoginScreen(
                 viewModel = authViewModel,
@@ -64,14 +70,23 @@ fun AuthNavigation(themeViewModel: ThemeViewModel) {
         }
 
         composable(Routes.HOME) {
-            HomePlaceholder(
-                onProfile = { navController.navigate(Routes.PROFILE) },
-                onSettings = { navController.navigate(Routes.SETTINGS) },
-                onLogout = {
-                    authViewModel.logout()
-                    navController.navigate(Routes.LOGIN) { popUpTo(Routes.HOME) { inclusive = true } }
+            val estado by authViewModel.uiState.collectAsState()
+            if (estado.isAuthenticated) {
+                Panel(
+                    api = authViewModel.equipo,
+                    correo = estado.profile?.email ?: estado.user?.email.orEmpty(),
+                    perfil = { navController.navigate(Routes.PROFILE) },
+                    apariencia = { navController.navigate(Routes.SETTINGS) },
+                    salir = authViewModel::logout
+                )
+            } else if (!estado.isLoading) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.HOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
-            )
+            }
         }
 
         composable(Routes.PROFILE) {
@@ -93,15 +108,5 @@ fun AuthNavigation(themeViewModel: ThemeViewModel) {
                 ThemeSettingsScreen(viewModel = themeViewModel)
             }
         }
-    }
-}
-
-@Composable
-private fun HomePlaceholder(onProfile: () -> Unit, onSettings: () -> Unit, onLogout: () -> Unit) {
-    Column {
-        Text("Sesión iniciada correctamente")
-        Button(onClick = onProfile) { Text("Mi perfil") }
-        Button(onClick = onSettings) { Text("Apariencia") }
-        Button(onClick = onLogout) { Text("Cerrar sesión") }
     }
 }
