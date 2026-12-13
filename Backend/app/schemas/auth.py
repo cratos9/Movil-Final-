@@ -53,10 +53,8 @@ class UserProfileResponse(BaseModel):
     is_verified: bool
     created_at: datetime
 
-
 class UserProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=160)
-    profile_picture: str | None = None
     phone: str | None = Field(default=None, max_length=30)
     bio: str | None = Field(default=None, max_length=500)
 
@@ -67,3 +65,7 @@ class RefreshTokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     expiration: int
+
+class ProfileImageResponse(BaseModel):
+    message: str
+    image_url: str

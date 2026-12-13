@@ -53,3 +53,11 @@ async def deactivate_user(db: AsyncSession, user: User) -> User:
     await db.refresh(user)
 
     return user
+
+async def update_profile_picture(db: AsyncSession, user: User, filename: str) -> User:
+    user.profile_picture = filename
+
+    await db.flush()
+    await db.refresh(user)
+
+    return user
