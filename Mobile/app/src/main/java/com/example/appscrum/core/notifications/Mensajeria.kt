@@ -7,12 +7,16 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Base64
 import androidx.core.app.NotificationCompat
 import com.example.appscrum.MainActivity
+import com.example.appscrum.data.local.session.SessionManager
 import com.example.appscrum.data.repository.EquipoRepository
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 
 class Mensajeria : FirebaseMessagingService() {
     companion object {
@@ -27,6 +31,23 @@ class Mensajeria : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(mensaje: RemoteMessage) {
+        val destinatario = mensaje.data["destinatario"]
+            ?.takeIf { it.isNotBlank() } ?: return
+        val sesionActiva = runCatching {
+            runBlocking {
+                withTimeoutOrNull(2000L) {
+                    val gestorSesion = SessionManager(applicationContext)
+                    if (!gestorSesion.hasSession()) return@withTimeoutOrNull false
+                    val token = gestorSesion.getAccessToken() ?: return@withTimeoutOrNull false
+                    val partes = token.split('.')
+                    if (partes.size != 3) return@withTimeoutOrNull false
+                    val datos = Base64.decode(partes[1], Base64.URL_SAFE or Base64.NO_WRAP)
+                    JSONObject(String(datos, Charsets.UTF_8)).optString("sub") == destinatario
+                } ?: false
+            }
+        }.getOrDefault(false)
+        if (!sesionActiva) return
+
         val titulo = when (mensaje.data["tipo"]) {
             "critical_bug" -> "Bug crítico asignado"
             "code_review" -> "Revisión de código solicitada"

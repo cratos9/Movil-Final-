@@ -55,7 +55,7 @@ async def avisar(db, tareas, ticket, destinatario, tipo):
     if habilitado:
         tokens = await repositorio.dispositivos(db, destinatario)
         if tokens:
-            tareas.add_task(enviar, tokens, tipo.value, aviso.id)
+            tareas.add_task(enviar, tokens, tipo.value, aviso.id, destinatario)
 
 
 async def verificar(db, identificador, usuario, destino):
