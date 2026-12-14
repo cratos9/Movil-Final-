@@ -48,6 +48,7 @@ internal class EquipoViewModel(private val equipo: EquipoRepository) : ViewModel
     private val canal = Channel<EventoEquipo>(Channel.BUFFERED)
     val eventos = canal.receiveAsFlow()
     private var registro: Job? = null
+    private var dispositivoRegistrado = false
 
     init { actualizar() }
 
@@ -79,7 +80,10 @@ internal class EquipoViewModel(private val equipo: EquipoRepository) : ViewModel
             preferencias = preferencias, ciclos = ciclos, historial = null) }
     }
 
-    fun actualizar() = ejecutar { cargar() }
+    fun actualizar() = ejecutar {
+        cargar()
+        if (registro != null) registrar()
+    }
 
     fun iniciar(id: String) = ejecutar {
         equipo.iniciar(id)
@@ -127,11 +131,16 @@ internal class EquipoViewModel(private val equipo: EquipoRepository) : ViewModel
     }
 
     fun registrar() {
-        if (registro != null) return
+        if (registro?.isActive == true || dispositivoRegistrado) return
         Mensajeria.sesion = equipo
         _uiState.update { it.copy(estadoPush = "Registro de dispositivo pendiente") }
         registro = viewModelScope.launch {
-            if (sincronizar(false)) _uiState.update { it.copy(estadoPush = "Dispositivo registrado") }
+            dispositivoRegistrado = sincronizar(false)
+            _uiState.update {
+                it.copy(estadoPush = if (dispositivoRegistrado)
+                    "Dispositivo registrado"
+                else "Registro pendiente. Actualiza para reintentar.")
+            }
         }
     }
 
