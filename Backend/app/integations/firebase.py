@@ -6,7 +6,7 @@ bloqueo = Lock()
 logger = logging.getLogger(__name__)
 
 
-def enviar(tokens, tipo, identificador):
+def enviar(tokens, tipo, identificador, destinatario):
     if not tokens:
         return
     if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
@@ -22,7 +22,7 @@ def enviar(tokens, tipo, identificador):
                 firebase_admin.initialize_app()
         for inicio in range(0, len(tokens), 500):
             resultado = messaging.send_each_for_multicast(messaging.MulticastMessage(
-                data={"tipo": tipo, "aviso": str(identificador)},
+                data={"tipo": tipo, "aviso": str(identificador), "destinatario": str(destinatario)},
                 android=messaging.AndroidConfig(priority="high"),
                 tokens=tokens[inicio:inicio+500]))
             if resultado.failure_count:
