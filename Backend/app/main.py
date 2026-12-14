@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from slowapi.errors import RateLimitExceeded
 from core.limiter import limiter, rate_limit_handler
 from core.logging import setup_logging, get_logger
-from api.auth.routes import router as api_router
+from api.router import router as api_router
 
 setup_logging()
 

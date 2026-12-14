@@ -63,6 +63,10 @@ Backend/**/*.bak
 # PyInstaller
 Backend/*.spec
 
+# Imágenes de perfil subidas por usuarios
+Backend/app/static/profile_pictures/*
+!Backend/app/static/profile_pictures/default.png
+
 
 ############################################
 # MOBILE - ANDROID / KOTLIN

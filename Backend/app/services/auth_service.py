@@ -1,8 +1,12 @@
 from datetime import datetime, timedelta, timezone
 from core.config import settings
 import hmac
-from uuid import UUID
-from fastapi import HTTPException, status
+import io
+import logging
+import uuid
+from pathlib import Path
+from fastapi import HTTPException, status, UploadFile
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User
@@ -12,6 +16,14 @@ from core.security import hash_password, verify_password, create_access_token, c
 from core.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+PROFILE_IMAGE_DIR = Path("static/profile_pictures")
+DEFAULT_PROFILE_IMAGE = "default.png"
+
+MAX_IMAGE_SIZE = 5 * 1024 * 1024  
+MAX_IMAGE_DIMENSION = 4096
+MAX_IMAGE_PIXELS = 16_000_000
 
 async def register_user(db: AsyncSession, data: UserRegister) -> LoginUserData:
     """ Registra un nuevo usuario en el sistema. """
@@ -31,6 +43,7 @@ async def register_user(db: AsyncSession, data: UserRegister) -> LoginUserData:
         email=str(data.email).lower(),
         password_hash=hash_password(data.password),
         full_name=data.full_name.strip(),
+        profile_picture="default.png",
     )
 
     try:
@@ -113,7 +126,7 @@ async def refresh_access_token(db: AsyncSession, refresh_token: str):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token inválido o expirado")
 
     try:
-        user_id = UUID(payload.get("sub", ""))
+        user_id = uuid.UUID(payload.get("sub", ""))
     except (ValueError, TypeError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token inválido")
 
@@ -155,3 +168,100 @@ async def deactivate_account(db: AsyncSession, user: User) -> None:
         await db.rollback()
         logger.exception("Error al desactivar cuenta | user_id=%s", user.id)
         raise
+
+async def get_profile_picture(user):
+    filename = user.profile_picture or DEFAULT_PROFILE_IMAGE
+
+    if Path(filename).name != filename:
+        logger.warning("Nombre de imagen inválido | user_id=%s", user.id)
+        filename = DEFAULT_PROFILE_IMAGE
+
+    image_path = PROFILE_IMAGE_DIR / filename
+
+    if not image_path.is_file():
+        logger.warning("Imagen de perfil no encontrada | user_id=%s", user.id)
+        image_path = PROFILE_IMAGE_DIR / DEFAULT_PROFILE_IMAGE
+
+    if not image_path.is_file():
+        logger.error("No se encontró default.png")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="La imagen predeterminada no está disponible")
+
+    return image_path
+
+async def upload_profile_picture(db: AsyncSession, user, file: UploadFile):
+    
+    if not file.content_type or file.content_type not in {"image/png", "image/jpeg", "image/webp"}:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Formato de imagen no permitido")
+
+    content = await file.read(MAX_IMAGE_SIZE + 1)
+    if not content:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El archivo está vacío")
+
+    if len(content) > MAX_IMAGE_SIZE:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="La imagen supera el límite de 5 MB")
+
+    try:
+        with Image.open(io.BytesIO(content)) as image:
+            if image.format not in {"PNG", "JPEG", "WEBP"}:
+                raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="El contenido de la imagen no es compatible")
+
+            width, height = image.size
+            if (width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION or width * height > MAX_IMAGE_PIXELS):
+                raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Las dimensiones de la imagen son demasiado grandes")
+
+            image.load()
+            converted_image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+            output = io.BytesIO()
+            converted_image.save(output, format="PNG", optimize=True)
+            image_bytes = output.getvalue()
+
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="El archivo no contiene una imagen válida")
+
+    PROFILE_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+
+    filename = f"{uuid.uuid4()}.png"
+    image_path = PROFILE_IMAGE_DIR / filename
+    old_filename = user.profile_picture
+
+    try:
+        image_path.write_bytes(image_bytes)
+        await user_repository.update_profile_picture(db, user, filename)
+        await db.commit()
+
+    except Exception:
+        await db.rollback()
+
+        image_path.unlink(missing_ok=True)
+        logger.exception("Error al actualizar imagen de perfil | user_id=%s", user.id)
+        raise
+
+    if old_filename and old_filename != DEFAULT_PROFILE_IMAGE:
+        if Path(old_filename).name == old_filename:
+            old_image = PROFILE_IMAGE_DIR / old_filename
+            old_image.unlink(missing_ok=True)
+
+    logger.info("Imagen de perfil actualizada | user_id=%s", user.id)
+
+    return filename
+
+async def delete_profile_picture(db: AsyncSession, user):
+    
+    old_filename = user.profile_picture
+    if not old_filename or old_filename == DEFAULT_PROFILE_IMAGE:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El usuario ya utiliza la imagen predeterminada")
+
+    try:
+        await user_repository.update_profile_picture(db, user, DEFAULT_PROFILE_IMAGE)
+        await db.commit()
+
+    except Exception:
+        await db.rollback()
+        logger.exception("Error al restaurar imagen predeterminada | user_id=%s", user.id)
+        raise
+
+    if Path(old_filename).name == old_filename:
+        old_image = PROFILE_IMAGE_DIR / old_filename
+        old_image.unlink(missing_ok=True)
+
+    logger.info("Imagen de perfil restaurada | user_id=%s", user.id)
