@@ -1,6 +1,7 @@
 package com.example.appscrum.presentation.auth
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.appscrum.data.local.session.SessionManager
@@ -10,12 +11,19 @@ import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
 import com.example.appscrum.data.remote.dto.auth.UserProfileDto
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 import com.example.appscrum.data.repository.AuthRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
+import java.io.File
 import java.io.IOException
 
 data class AuthUiState(
@@ -28,16 +36,20 @@ data class AuthUiState(
     val successMessage: String? = null,
     val isAuthenticated: Boolean = false,
     val profileUpdateSuccessful: Boolean = false,
-    val isAccountDeactivated: Boolean = false
+    val isAccountDeactivated: Boolean = false,
+    val profileImagePath: String? = null,
+    val isProfileImageLoading: Boolean = false,
+    val isProfileImageUploading: Boolean = false,
+    val isProfileImageDeleting: Boolean = false
 )
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
-
     private val sessionManager = SessionManager(application)
     private val repository = AuthRepository(sessionManager)
     internal val equipo = com.example.appscrum.data.repository.EquipoRepository(sessionManager, repository)
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
+    private val profileImageFile = File(application.cacheDir, "profile_picture.png")
 
     init { restoreSession() }
 
@@ -54,29 +66,22 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val profile = repository.getProfile(accessToken)
-                val newAccessToken = sessionManager.getAccessToken()
-                val newRefreshToken = sessionManager.getRefreshToken()
-
                 _uiState.value = AuthUiState(
                     isLoading = false,
                     profile = profile,
-                    accessToken = newAccessToken,
-                    refreshToken = newRefreshToken,
+                    accessToken = sessionManager.getAccessToken(),
+                    refreshToken = sessionManager.getRefreshToken(),
                     isAuthenticated = true
                 )
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: HttpException) {
-
                 if (exception.code() == 401 || exception.code() == 403) {
                     sessionManager.clearSession()
                     _uiState.value = AuthUiState(errorMessage = "Tu sesión expiró. Inicia sesión nuevamente.")
                 } else {
                     _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
                 }
-
             } catch (exception: IOException) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = "No se pudo comprobar la sesión. Comprueba tu conexión.")
             } catch (exception: Exception) {
@@ -91,10 +96,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(errorMessage = "Completa todos los campos.")
             return
         }
-
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, successMessage = null)
-
             try {
                 val response = repository.login(UserLoginRequest(email = email.trim(), password = password))
                 sessionManager.saveSession(accessToken = response.accessToken, refreshToken = response.refreshToken)
@@ -105,10 +108,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     isAuthenticated = true,
                     successMessage = "Inicio de sesión exitoso."
                 )
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
             }
@@ -129,14 +130,19 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, successMessage = null)
-
             try {
-                repository.register(UserRegisterRequest(username = username.trim(), email = email.trim(), password = password, confirmPassword = confirmPassword, fullName = fullName.trim()))
+                repository.register(
+                    UserRegisterRequest(
+                        username = username.trim(),
+                        email = email.trim(),
+                        password = password,
+                        confirmPassword = confirmPassword,
+                        fullName = fullName.trim()
+                    )
+                )
                 _uiState.value = AuthUiState(successMessage = "Cuenta creada correctamente. Inicia sesión.")
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
             }
@@ -146,7 +152,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun getProfile() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-
             try {
                 val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
                 val profile = repository.getProfile(accessToken)
@@ -157,10 +162,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     refreshToken = sessionManager.getRefreshToken(),
                     isAuthenticated = true
                 )
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
             }
@@ -170,11 +173,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun updateProfile(request: UserProfileUpdateRequest) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, successMessage = null, profileUpdateSuccessful = false)
-
             try {
                 val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
                 val updatedProfile = repository.updateProfile(accessToken = accessToken, request = request)
-
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     profile = updatedProfile,
@@ -183,12 +184,133 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     profileUpdateSuccessful = true,
                     successMessage = "Perfil actualizado correctamente."
                 )
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
+            }
+        }
+    }
+
+    fun getProfilePicture() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isProfileImageLoading = true, errorMessage = null)
+            try {
+                val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
+                downloadProfilePicture(accessToken)
+                _uiState.value = _uiState.value.copy(isProfileImageLoading = false, profileImagePath = profileImageFile.absolutePath)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(isProfileImageLoading = false, errorMessage = getErrorMessage(exception))
+            }
+        }
+    }
+
+
+    private suspend fun downloadProfilePicture(accessToken: String) {
+
+        try {
+            val responseBody = repository.getProfilePicture(accessToken)
+            val savedPath = withContext(Dispatchers.IO) {
+                responseBody.use { body ->
+                    val imageBytes = body.bytes()
+                    if (imageBytes.isEmpty()) {
+                        throw IOException("La imagen recibida está vacía")
+                    }
+
+                    profileImageFile.parentFile?.mkdirs()
+                    profileImageFile.writeBytes(imageBytes)
+                    if (!profileImageFile.exists() || profileImageFile.length() == 0L) {
+                        throw IOException("No se pudo guardar la imagen")
+                    }
+
+                    profileImageFile.absolutePath
+                }
+            }
+
+            _uiState.update {
+                it.copy(
+                    profileImagePath = savedPath,
+                    isProfileImageLoading = false
+                )
+            }
+        } catch (e: Exception) {
+            throw e
+        }
+    }
+
+
+    fun uploadProfilePicture(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isProfileImageUploading = true, errorMessage = null, successMessage = null)
+
+            try {
+                val context = getApplication<Application>()
+                val contentResolver = context.contentResolver
+
+                val mimeType = contentResolver.getType(uri) ?: throw IllegalArgumentException("No se pudo identificar el formato de la imagen.")
+                if (mimeType !in setOf("image/png", "image/jpeg", "image/webp")) {
+                    throw IllegalArgumentException("Selecciona una imagen PNG, JPEG o WEBP.")
+                }
+
+                val imageBytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("No se pudo leer la imagen seleccionada.")
+                if (imageBytes.isEmpty()) {
+                    throw IllegalArgumentException("La imagen seleccionada está vacía.")
+                }
+
+                if (imageBytes.size > 5 * 1024 * 1024) {
+                    throw IllegalArgumentException("La imagen supera el límite permitido de 5 MB.")
+                }
+
+                val extension = when (mimeType) {
+                    "image/jpeg" -> "jpg"
+                    "image/webp" -> "webp"
+                    else -> "png"
+                }
+
+                val requestBody = imageBytes.toRequestBody(mimeType.toMediaTypeOrNull())
+                val imagePart = MultipartBody.Part.createFormData(name = "file", filename = "profile_picture.$extension", body = requestBody)
+                val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
+                repository.uploadProfilePicture(accessToken = accessToken, file = imagePart)
+                val updatedProfile = repository.getProfile(accessToken)
+                downloadProfilePicture(accessToken)
+                _uiState.value = _uiState.value.copy(
+                    isProfileImageUploading = false,
+                    profileImagePath = profileImageFile.absolutePath,
+                    profile = updatedProfile,
+                    accessToken = sessionManager.getAccessToken(),
+                    refreshToken = sessionManager.getRefreshToken(),
+                    successMessage = "Imagen de perfil actualizada correctamente."
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(isProfileImageUploading = false, errorMessage = getErrorMessage(exception))
+            }
+        }
+    }
+
+    fun deleteProfilePicture() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isProfileImageDeleting = true, errorMessage = null, successMessage = null)
+            try {
+                val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
+                repository.deleteProfilePicture(accessToken)
+                val updatedProfile = repository.getProfile(accessToken)
+                downloadProfilePicture(accessToken)
+                _uiState.value = _uiState.value.copy(
+                    isProfileImageDeleting = false,
+                    profileImagePath = profileImageFile.absolutePath,
+                    profile = updatedProfile,
+                    accessToken = sessionManager.getAccessToken(),
+                    refreshToken = sessionManager.getRefreshToken(),
+                    successMessage = "Imagen de perfil restaurada correctamente."
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(isProfileImageDeleting = false, errorMessage = getErrorMessage(exception))
             }
         }
     }
@@ -197,11 +319,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 sessionManager.clearSession()
+                profileImageFile.delete()
                 _uiState.value = AuthUiState(successMessage = "Sesión cerrada correctamente.")
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(errorMessage = "No se pudo cerrar la sesión localmente.")
             }
@@ -211,21 +332,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun deactivateAccount() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-
             try {
                 val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
                 val response = repository.deactivateAccount(accessToken)
-
                 if (response.isSuccessful) {
                     sessionManager.clearSession()
+                    profileImageFile.delete()
                     _uiState.value = AuthUiState(successMessage = "Cuenta desactivada correctamente.", isAccountDeactivated = true)
                 } else {
                     throw HttpException(response)
                 }
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
             }
@@ -235,7 +353,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshSession() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-
             try {
                 val currentRefreshToken = sessionManager.getRefreshToken() ?: throw IllegalStateException("No existe un refresh token.")
                 val response = repository.refreshToken(currentRefreshToken)
@@ -247,19 +364,15 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     isAuthenticated = true,
                     successMessage = "Sesión renovada correctamente."
                 )
-
             } catch (exception: CancellationException) {
                 throw exception
-
             } catch (exception: HttpException) {
-
                 if (exception.code() == 401 || exception.code() == 403) {
                     sessionManager.clearSession()
                     _uiState.value = AuthUiState(errorMessage = "Tu sesión expiró. Inicia sesión nuevamente.")
                 } else {
                     _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
                 }
-
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
             }
@@ -274,20 +387,21 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         return when (exception) {
             is HttpException -> {
                 when (exception.code()) {
+                    400 -> "La operación no se puede realizar con la imagen predeterminada."
                     401 -> "Correo, contraseña o sesión inválidos."
                     403 -> "Tu cuenta no tiene autorización para realizar esta acción."
                     409 -> "El usuario o correo ya está registrado."
-                    422 -> "Los datos proporcionados no son válidos."
-                    429 -> "Demasiados intentos. Inténtalo más tarde."
+                    413 -> "La imagen supera el tamaño o las dimensiones permitidas."
+                    415 -> "El formato de imagen no está permitido."
+                    422 -> "Los datos o la imagen proporcionada no son válidos."
+                    429 -> "Demasiadas solicitudes. Inténtalo más tarde."
                     in 500..599 -> "Error interno del servidor."
                     else -> "Ocurrió un error HTTP: ${exception.code()}."
                 }
             }
-
             is IOException -> {
                 "No se pudo conectar con el servidor. Comprueba tu conexión."
             }
-
             else -> {
                 exception.message ?: "Ocurrió un error inesperado."
             }

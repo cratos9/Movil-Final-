@@ -8,6 +8,12 @@ import com.example.appscrum.data.remote.dto.auth.UserLoginRequest
 import com.example.appscrum.data.remote.dto.auth.UserProfileDto
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
+import com.example.appscrum.data.remote.dto.auth.ProfileImageResponse
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
+import retrofit2.http.Streaming
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -35,4 +41,15 @@ interface AuthApi {
 
     @DELETE("api/v1/auth/account")
     suspend fun deactivateAccount(@Header("Authorization") authorization: String): Response<Unit>
+
+    @Streaming
+    @GET("api/v1/auth/profile/image")
+    suspend fun getProfilePicture(@Header("Authorization") authorization: String): ResponseBody
+
+    @Multipart
+    @POST("api/v1/auth/profile/image")
+    suspend fun uploadProfilePicture(@Header("Authorization") authorization: String, @Part file: MultipartBody.Part): ProfileImageResponse
+
+    @DELETE("api/v1/auth/profile/image")
+    suspend fun deleteProfilePicture(@Header("Authorization") authorization: String): Response<Unit>
 }
