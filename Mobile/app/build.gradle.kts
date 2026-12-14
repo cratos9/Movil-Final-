@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     // Desing
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     // Networking
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)

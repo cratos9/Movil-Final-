@@ -11,6 +11,9 @@ import com.example.appscrum.data.remote.dto.auth.UserLoginRequest
 import com.example.appscrum.data.remote.dto.auth.UserProfileDto
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
+import com.example.appscrum.data.remote.dto.auth.ProfileImageResponse
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
@@ -30,6 +33,24 @@ class AuthRepository(private val sessionManager: SessionManager, private val aut
         return executeWithRefresh(accessToken) {
             val response = authApi.deactivateAccount("Bearer $it")
             if (response.code() == 401) { throw HttpException(response) }
+            response
+        }
+    }
+
+    suspend fun getProfilePicture(accessToken: String): ResponseBody {
+        return executeWithRefresh(accessToken) { authApi.getProfilePicture("Bearer $it") }
+    }
+
+    suspend fun uploadProfilePicture(accessToken: String, file: MultipartBody.Part): ProfileImageResponse {
+        return executeWithRefresh(accessToken) { authApi.uploadProfilePicture("Bearer $it", file) }
+    }
+
+    suspend fun deleteProfilePicture(accessToken: String): Response<Unit> {
+        return executeWithRefresh(accessToken) {
+            val response = authApi.deleteProfilePicture("Bearer $it")
+            if (!response.isSuccessful) {
+                throw HttpException(response)
+            }
             response
         }
     }
