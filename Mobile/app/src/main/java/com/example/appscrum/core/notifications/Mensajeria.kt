@@ -9,10 +9,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.appscrum.MainActivity
+import com.example.appscrum.data.local.session.SessionManager
 import com.example.appscrum.data.repository.EquipoRepository
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 class Mensajeria : FirebaseMessagingService() {
     companion object {
@@ -27,6 +29,15 @@ class Mensajeria : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(mensaje: RemoteMessage) {
+        val sesionActiva = runCatching {
+            runBlocking {
+                withTimeoutOrNull(2000L) {
+                    SessionManager(applicationContext).hasSession()
+                } ?: false
+            }
+        }.getOrDefault(false)
+        if (!sesionActiva) return
+
         val titulo = when (mensaje.data["tipo"]) {
             "critical_bug" -> "Bug crítico asignado"
             "code_review" -> "Revisión de código solicitada"
