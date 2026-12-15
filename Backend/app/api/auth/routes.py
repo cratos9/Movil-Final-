@@ -3,7 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.responses import FileResponse
 from schemas.auth import ProfileImageResponse
 from database.base import get_db
-from schemas.auth import UserRegister, UserLogin, LoginUserData, LoginResponse, UserProfileResponse, UserProfileUpdate, RefreshTokenRequest, RefreshTokenResponse
+from fastapi.security import HTTPAuthorizationCredentials
+from api.dependencies.auth import bearer_scheme
+from schemas.auth import UserRegister, UserLogin, LoginUserData, LoginResponse, UserProfileResponse, UserProfileUpdate, RefreshTokenRequest, RefreshTokenResponse, ChangePasswordRequest
 from api.dependencies.auth import get_current_user
 from services import auth_service
 from core.limiter import limiter
@@ -176,3 +178,39 @@ async def upload_my_profile_picture(request: Request, file: UploadFile = File(..
 async def delete_my_profile_picture(request: Request, db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
     logger.info("Solicitud de eliminación de imagen de perfil | user_id=%s", current_user.id)
     await auth_service.delete_profile_picture(db, current_user)
+
+@router.patch(
+    "/change-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Cambiar contraseña",
+    description="Permite al usuario autenticado cambiar su contraseña actual y revoca los tokens de acceso y actualización anteriores.",
+    responses={
+        400: {"description": "La contraseña actual es incorrecta"},
+        401: {"description": "Token de autenticación requerido, inválido o revocado"},
+        403: {"description": "Cuenta desactivada"},
+        422: {"description": "Datos de entrada inválidos"},
+        429: {"description": "Demasiadas solicitudes"},
+        503: {"description": "Servicio de autenticación temporalmente no disponible"},
+    }
+)
+@limiter.limit("5/minute")
+async def change_my_password(request: Request, data: ChangePasswordRequest, credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme), db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
+    logger.info("Solicitud de cambio de contraseña | user_id=%s", current_user.id)
+    await auth_service.change_password(db, current_user, data.current_password, data.new_password, credentials.credentials)
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Cerrar sesión",
+    description="Cierra la sesión del usuario autenticado y revoca su access token actual y su refresh token.",
+    responses={
+        401: {"description": "Token de autenticación requerido, inválido o revocado"},
+        403: {"description": "Cuenta desactivada"},
+        429: {"description": "Demasiadas solicitudes"},
+        503: {"description": "Servicio de autenticación temporalmente no disponible"},
+    }
+)
+@limiter.limit("10/minute")
+async def logout(request: Request, credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme), db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
+    logger.info("Solicitud de cierre de sesión | user_id=%s", current_user.id)
+    await auth_service.logout_user(db, current_user, credentials.credentials)

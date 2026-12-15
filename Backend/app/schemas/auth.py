@@ -69,3 +69,18 @@ class RefreshTokenResponse(BaseModel):
 class ProfileImageResponse(BaseModel):
     message: str
     image_url: str
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_passwords(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("Las nuevas contraseñas no coinciden")
+
+        if self.current_password == self.new_password:
+            raise ValueError("La nueva contraseña debe ser diferente a la actual")
+
+        return self

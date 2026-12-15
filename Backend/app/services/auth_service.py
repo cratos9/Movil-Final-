@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 from fastapi import HTTPException, status, UploadFile
 from PIL import Image, UnidentifiedImageError
+from core.redis_client import blacklist_token
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User
@@ -265,3 +266,43 @@ async def delete_profile_picture(db: AsyncSession, user):
         old_image.unlink(missing_ok=True)
 
     logger.info("Imagen de perfil restaurada | user_id=%s", user.id)
+
+async def change_password(db: AsyncSession, user: User, current_password: str, new_password: str, access_token: str,) -> None:
+    """Cambia la contraseña y revoca la sesión actual."""
+
+    if not verify_password(current_password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña actual es incorrecta",)
+
+    payload = decode_token(access_token)
+    if (payload is None or payload.get("type") != "access" or not payload.get("jti") or not payload.get("exp")):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token de acceso inválido",)
+
+    try:
+        await blacklist_token(payload["jti"], int(payload["exp"]))
+        await user_repository.update_password(db, user, hash_password(new_password),)
+        await db.commit()
+        logger.info("Contraseña actualizada correctamente | user_id=%s", user.id,)
+
+    except Exception:
+        await db.rollback()
+        logger.exception("Error al cambiar contraseña | user_id=%s", user.id,)
+        raise
+
+
+async def logout_user( db: AsyncSession, user: User, access_token: str,) -> None:
+    """Cierra la sesión y revoca los tokens asociados."""
+
+    payload = decode_token(access_token)
+    if (payload is None or payload.get("type") != "access" or not payload.get("jti") or not payload.get("exp")):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token de acceso inválido",)
+
+    try:
+        await blacklist_token(payload["jti"], int(payload["exp"]))
+        await user_repository.revoke_refresh_token(db, user)
+        await db.commit()
+        logger.info("Sesión cerrada correctamente | user_id=%s", user.id,)
+
+    except Exception:
+        await db.rollback()
+        logger.exception("Error al cerrar sesión | user_id=%s", user.id,)
+        raise
