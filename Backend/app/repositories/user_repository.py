@@ -61,3 +61,23 @@ async def update_profile_picture(db: AsyncSession, user: User, filename: str) ->
     await db.refresh(user)
 
     return user
+
+async def update_password(db: AsyncSession, user: User, password_hash: str) -> User:
+    user.password_hash = password_hash
+    user.refresh_token_hash = None
+    user.refresh_token_expiry = None
+
+    await db.flush()
+    await db.refresh(user)
+
+    return user
+
+
+async def revoke_refresh_token(db: AsyncSession, user: User) -> User:
+    user.refresh_token_hash = None
+    user.refresh_token_expiry = None
+
+    await db.flush()
+    await db.refresh(user)
+
+    return user
