@@ -3,9 +3,9 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
-from app.core.config import settings
-from app.database.base import Base
-import app.models
+from core.config import settings
+from database.base import Base
+import models
 
 config = context.config
 
