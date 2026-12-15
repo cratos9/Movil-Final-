@@ -12,6 +12,7 @@ import com.example.appscrum.data.remote.dto.auth.UserProfileDto
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
 import com.example.appscrum.data.remote.dto.auth.ProfileImageResponse
+import com.example.appscrum.data.remote.dto.auth.ChangePasswordRequest
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import kotlinx.coroutines.sync.Mutex
@@ -59,6 +60,21 @@ class AuthRepository(private val sessionManager: SessionManager, private val aut
         return authApi.refreshToken(RefreshTokenRequest(refreshToken))
     }
 
+    suspend fun logout(accessToken: String) {
+        val response = authApi.logout("Bearer $accessToken")
+
+        if (!response.isSuccessful) {
+            throw HttpException(response)
+        }
+    }
+
+    suspend fun changePassword(accessToken: String, request: ChangePasswordRequest) {
+        val response = authApi.changePassword(authorization = "Bearer $accessToken", request = request)
+
+        if (!response.isSuccessful) {
+            throw HttpException(response)
+        }
+    }
 
     internal suspend fun <T> executeWithRefresh(accessToken: String, request: suspend (String) -> T): T {
 

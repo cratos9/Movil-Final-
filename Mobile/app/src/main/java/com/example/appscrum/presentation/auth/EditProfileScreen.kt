@@ -26,7 +26,7 @@ import com.example.appscrum.core.designsystem.theme.workflowAccent
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 
 @Composable
-fun EditProfileScreen(viewModel: AuthViewModel, onUpdateSuccess: () -> Unit) {
+fun EditProfileScreen(viewModel: AuthViewModel, onUpdateSuccess: () -> Unit, onChangePasswordClick: () -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
     val profile = uiState.profile
     val accent = MaterialTheme.workflowAccent
@@ -119,6 +119,12 @@ fun EditProfileScreen(viewModel: AuthViewModel, onUpdateSuccess: () -> Unit) {
                 }
             )
         }
+
+        Button(
+            onClick = onChangePasswordClick,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = accent.secondary, contentColor = Color.White)
+        ) { Text("Cambiar contraseña") }
         uiState.errorMessage?.let { Text(text = it, color = MaterialTheme.colorScheme.error) }
     }
 }

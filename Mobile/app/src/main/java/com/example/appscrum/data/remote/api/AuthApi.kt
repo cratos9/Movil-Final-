@@ -9,6 +9,7 @@ import com.example.appscrum.data.remote.dto.auth.UserProfileDto
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
 import com.example.appscrum.data.remote.dto.auth.ProfileImageResponse
+import com.example.appscrum.data.remote.dto.auth.ChangePasswordRequest
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.http.Multipart
@@ -52,4 +53,10 @@ interface AuthApi {
 
     @DELETE("api/v1/auth/profile/image")
     suspend fun deleteProfilePicture(@Header("Authorization") authorization: String): Response<Unit>
+
+    @POST("api/v1/auth/logout")
+    suspend fun logout(@Header("Authorization") authorization: String): Response<Unit>
+
+    @PATCH("api/v1/auth/change-password")
+    suspend fun changePassword(@Header("Authorization") authorization: String, @Body request: ChangePasswordRequest): Response<Unit>
 }
