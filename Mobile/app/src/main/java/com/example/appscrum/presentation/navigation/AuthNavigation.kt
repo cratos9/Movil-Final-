@@ -15,6 +15,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.appscrum.presentation.auth.AuthViewModel
+import com.example.appscrum.presentation.auth.ChangePasswordScreen
 import com.example.appscrum.presentation.auth.LoginScreen
 import com.example.appscrum.presentation.auth.RegisterScreen
 import com.example.appscrum.presentation.auth.ProfileScreen
@@ -28,6 +29,7 @@ private object Routes {
     const val HOME = "home"
     const val PROFILE = "profile"
     const val EDIT_PROFILE = "edit_profile"
+    const val CHANGE_PASSWORD = "change_password"
     const val SETTINGS = "settings"
 }
 
@@ -101,7 +103,29 @@ fun AuthNavigation(themeViewModel: ThemeViewModel) {
             )
         }
 
-        composable(Routes.EDIT_PROFILE) { EditProfileScreen(viewModel = authViewModel, onUpdateSuccess = { navController.popBackStack() }) }
+        composable(Routes.EDIT_PROFILE) {
+            EditProfileScreen(
+                viewModel = authViewModel,
+                onUpdateSuccess = { navController.popBackStack() },
+                onChangePasswordClick = {
+                    authViewModel.clearMessages()
+                    navController.navigate(Routes.CHANGE_PASSWORD)
+                }
+            )
+        }
+
+        composable(Routes.CHANGE_PASSWORD) {
+            ChangePasswordScreen(
+                viewModel = authViewModel,
+                onPasswordChangeSuccess = {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.HOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
         composable(Routes.SETTINGS) {
             Column {
                 Button(onClick = { navController.popBackStack() }) { Text("Regresar") }

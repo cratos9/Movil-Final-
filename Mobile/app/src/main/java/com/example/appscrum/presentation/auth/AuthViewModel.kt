@@ -10,6 +10,7 @@ import com.example.appscrum.data.remote.dto.auth.UserLoginRequest
 import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
 import com.example.appscrum.data.remote.dto.auth.UserProfileDto
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
+import com.example.appscrum.data.remote.dto.auth.ChangePasswordRequest
 import com.example.appscrum.data.repository.AuthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,7 +41,10 @@ data class AuthUiState(
     val profileImagePath: String? = null,
     val isProfileImageLoading: Boolean = false,
     val isProfileImageUploading: Boolean = false,
-    val isProfileImageDeleting: Boolean = false
+    val isProfileImageDeleting: Boolean = false,
+    val isLoggingOut: Boolean = false,
+    val isChangingPassword: Boolean = false,
+    val passwordChangeSuccessful: Boolean = false
 )
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
@@ -317,14 +321,96 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logout() {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoggingOut = true, errorMessage = null, successMessage = null)
+            var logoutSuccessful = false
             try {
-                sessionManager.clearSession()
-                profileImageFile.delete()
-                _uiState.value = AuthUiState(successMessage = "Sesión cerrada correctamente.")
+                val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
+                repository.logout(accessToken)
+                logoutSuccessful = true
+
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(errorMessage = "No se pudo cerrar la sesión localmente.")
+                _uiState.value = _uiState.value.copy(errorMessage = getErrorMessage(exception))
+            } finally {
+                sessionManager.clearSession()
+                profileImageFile.delete()
+                _uiState.value = _uiState.value.copy(
+                    isLoggingOut = false,
+                    isAuthenticated = false,
+                    user = null,
+                    profile = null,
+                    accessToken = null,
+                    refreshToken = null,
+                    profileImagePath = null,
+                    successMessage = if (logoutSuccessful) {
+                        "Sesión cerrada correctamente."
+                    } else {
+                        null
+                    }
+                )
+            }
+        }
+    }
+
+    fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isChangingPassword = true, errorMessage = null, successMessage = null, passwordChangeSuccessful = false)
+
+            try {
+                if (currentPassword.isBlank() || newPassword.isBlank() || confirmPassword.isBlank()) {
+                    throw IllegalArgumentException("Todos los campos son obligatorios.")
+                }
+
+                if (newPassword.length !in 8..128) {
+                    throw IllegalArgumentException("La nueva contraseña debe tener entre 8 y 128 caracteres.")
+                }
+
+                if (newPassword != confirmPassword) {
+                    throw IllegalArgumentException("Las nuevas contraseñas no coinciden.")
+                }
+
+                if (currentPassword == newPassword) {
+                    throw IllegalArgumentException("La nueva contraseña debe ser diferente a la actual.")
+                }
+
+                val accessToken = sessionManager.getAccessToken() ?: throw IllegalStateException("No existe una sesión activa.")
+
+                repository.changePassword(accessToken, ChangePasswordRequest(
+                        currentPassword = currentPassword,
+                        newPassword = newPassword,
+                        confirmPassword = confirmPassword
+                    )
+                )
+
+                sessionManager.clearSession()
+                profileImageFile.delete()
+
+                _uiState.value = _uiState.value.copy(
+                    isChangingPassword = false,
+                    isAuthenticated = false,
+                    user = null,
+                    profile = null,
+                    accessToken = null,
+                    refreshToken = null,
+                    profileImagePath = null,
+                    passwordChangeSuccessful = true,
+                    successMessage = "Contraseña actualizada. Inicia sesión nuevamente."
+                )
+
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isChangingPassword = false,
+                    errorMessage = getErrorMessage(
+                        exception,
+                        mapOf(
+                            400 to "La contraseña actual es incorrecta.",
+                            422 to "Las nuevas contraseñas no cumplen con las validaciones."
+                        )
+                    )
+                )
             }
         }
     }
@@ -379,14 +465,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun clearMessages() {
-        _uiState.value = _uiState.value.copy(errorMessage = null, successMessage = null, profileUpdateSuccessful = false)
-    }
+    fun clearMessages() { _uiState.update { it.copy(errorMessage = null, successMessage = null, profileUpdateSuccessful = false, passwordChangeSuccessful = false) } }
 
-    private fun getErrorMessage(exception: Exception): String {
+    private fun getErrorMessage(exception: Exception, customMessages: Map<Int, String> = emptyMap()): String {
         return when (exception) {
             is HttpException -> {
-                when (exception.code()) {
+                customMessages[exception.code()] ?: when (exception.code()) {
                     400 -> "La operación no se puede realizar con la imagen predeterminada."
                     401 -> "Correo, contraseña o sesión inválidos."
                     403 -> "Tu cuenta no tiene autorización para realizar esta acción."
