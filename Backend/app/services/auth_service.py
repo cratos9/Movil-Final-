@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User
 from repositories import user_repository
-from schemas.auth import UserRegister, UserLogin, LoginUserData, LoginResponse, UserProfileResponse, UserProfileUpdate, RefreshTokenResponse
+from schemas.auth import UserRegister, UserLogin, LoginUserData, LoginResponse, UserProfileResponse, UserProfileUpdate, RefreshTokenResponse, PublicUserProfileResponse
 from core.security import hash_password, verify_password, create_access_token, create_refresh_token, hash_refresh_token, decode_token
 from core.logging import get_logger
 
@@ -306,3 +306,57 @@ async def logout_user( db: AsyncSession, user: User, access_token: str,) -> None
         await db.rollback()
         logger.exception("Error al cerrar sesión | user_id=%s", user.id,)
         raise
+
+async def get_public_profile(db: AsyncSession, user_id: uuid.UUID) -> PublicUserProfileResponse:
+    """ Obtiene el perfil público de un usuario por su ID. """
+    profile = await user_repository.get_public_profile_by_id(db, user_id)
+
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+
+    return PublicUserProfileResponse(
+        id=profile["id"],
+        username=profile["username"],
+        full_name=profile["full_name"],
+        profile_picture=f"/api/v1/auth/profile/image/{profile['id']}"
+    )
+
+async def get_user_profile_picture(db: AsyncSession, user_id: uuid.UUID) -> Path:
+    """ Obtiene la ruta de la imagen de perfil de un usuario por su ID. """
+
+    profile_picture = await user_repository.get_profile_picture_by_user_id(db, user_id)
+    logger.info("Imagen obtenida de PostgreSQL | user_id=%s | filename=%s", user_id, profile_picture)
+    if profile_picture is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+
+    filename = profile_picture or DEFAULT_PROFILE_IMAGE
+    if Path(filename).name != filename:
+        logger.warning("Nombre de imagen inválido | user_id=%s", user_id)
+        filename = DEFAULT_PROFILE_IMAGE
+
+    image_path = PROFILE_IMAGE_DIR / filename
+
+    if not image_path.is_file():
+        logger.warning("Imagen de perfil no encontrada | user_id=%s | filename=%s", user_id, filename)
+        image_path = PROFILE_IMAGE_DIR / DEFAULT_PROFILE_IMAGE
+
+    if not image_path.is_file():
+        logger.error("No se encontró default.png")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="La imagen predeterminada no está disponible")
+
+    return image_path
+
+async def get_public_profile_by_username(db: AsyncSession, username: str) -> PublicUserProfileResponse:
+    """Obtiene el perfil público de un usuario mediante su username."""
+
+    profile = await user_repository.get_public_profile_by_username(db, username)
+
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
+
+    return PublicUserProfileResponse(
+        id=profile["id"],
+        username=profile["username"],
+        full_name=profile["full_name"],
+        profile_picture=f"/api/v1/auth/profile/image/{profile['id']}"
+    )

@@ -84,3 +84,11 @@ class ChangePasswordRequest(BaseModel):
             raise ValueError("La nueva contraseña debe ser diferente a la actual")
 
         return self
+    
+class PublicUserProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    username: str
+    full_name: str
+    profile_picture: str

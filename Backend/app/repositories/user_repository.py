@@ -81,3 +81,19 @@ async def revoke_refresh_token(db: AsyncSession, user: User) -> User:
     await db.refresh(user)
 
     return user
+
+async def get_public_profile_by_id(db: AsyncSession, user_id: UUID):
+    result = await db.execute(select(User.id, User.username, User.full_name, User.profile_picture).where(User.id == user_id, User.is_active.is_(True)))
+
+    return result.mappings().one_or_none()
+
+
+async def get_profile_picture_by_user_id(db: AsyncSession, user_id: UUID):
+    result = await db.execute(select(User.profile_picture).where(User.id == user_id, User.is_active.is_(True)))
+
+    return result.scalar_one_or_none()
+
+async def get_public_profile_by_username(db: AsyncSession, username: str):
+    result = await db.execute(select(User.id, User.username, User.full_name, User.profile_picture).where(User.username == username, User.is_active.is_(True)))
+
+    return result.mappings().one_or_none()
