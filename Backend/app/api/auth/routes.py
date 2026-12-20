@@ -5,7 +5,7 @@ from schemas.auth import ProfileImageResponse
 from database.base import get_db
 from fastapi.security import HTTPAuthorizationCredentials
 from api.dependencies.auth import bearer_scheme
-from schemas.auth import UserRegister, UserLogin, LoginUserData, LoginResponse, UserProfileResponse, UserProfileUpdate, RefreshTokenRequest, RefreshTokenResponse, ChangePasswordRequest, PublicUserProfileResponse
+from schemas.auth import UserRegister, UserLogin, LoginUserData, LoginResponse, UserProfileResponse, UserProfileUpdate, RefreshTokenRequest, RefreshTokenResponse, ChangePasswordRequest, PublicUserProfileResponse, ForgotPasswordRequest, ForgotPasswordResponse, ResetPasswordRequest, ResetPasswordResponse
 from uuid import UUID
 from api.dependencies.auth import get_current_user
 from services import auth_service
@@ -268,3 +268,40 @@ async def get_user_public_profile_by_username(request: Request, username: str, d
     logger.info("Solicitud de consulta de perfil público mediante username | username=%s", username)
 
     return await auth_service.get_public_profile_by_username(db, username)
+
+@router.post(
+    "/forgot-password",
+    response_model=ForgotPasswordResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Solicitar recuperación de contraseña",
+    description="Envía un enlace de recuperación al correo registrado.",
+    responses={
+        200: {"description": "Solicitud procesada"},
+        422: {"description": "Datos inválidos"},
+        429: {"description": "Demasiadas solicitudes"}
+    }
+)
+@limiter.limit("3/minute")
+async def forgot_password(request: Request, data: ForgotPasswordRequest, db: AsyncSession = Depends(get_db)):
+    logger.info("Solicitud de recuperación de contraseña")
+
+    return await auth_service.forgot_password(db, data.email)
+
+@router.post(
+    "/reset-password",
+    response_model=ResetPasswordResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Restablecer contraseña",
+    description="Permite cambiar la contraseña mediante un token de recuperación válido.",
+    responses={
+        200: {"description": "Contraseña restablecida"},
+        400: {"description": "Token inválido o expirado"},
+        422: {"description": "Datos inválidos"},
+        429: {"description": "Demasiadas solicitudes"}
+    }
+)
+@limiter.limit("5/minute")
+async def reset_password(request: Request, data: ResetPasswordRequest, db: AsyncSession = Depends(get_db)):
+    logger.info("Solicitud de restablecimiento de contraseña")
+
+    return await auth_service.reset_password(db, data.token, data.new_password)

@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     jwt_audience: str
     encryption_key: str
     log_level: str
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
+    smtp_sender_name: str
+    smtp_sender_email: str
+    password_reset_frontend_url: str
+    password_reset_token_expiration_minutes: int
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_file_encoding="utf-8", case_sensitive=False)
 
 settings = Settings()

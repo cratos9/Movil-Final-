@@ -97,3 +97,35 @@ async def get_public_profile_by_username(db: AsyncSession, username: str):
     result = await db.execute(select(User.id, User.username, User.full_name, User.profile_picture).where(User.username == username, User.is_active.is_(True)))
 
     return result.mappings().one_or_none()
+
+async def get_by_email_for_password_reset(db: AsyncSession, email: str):
+    result = await db.execute(select(User).where(User.email == email, User.is_active.is_(True)))
+
+    return result.scalar_one_or_none()
+
+async def get_by_password_reset_token(db: AsyncSession, token_hash: str):
+    result = await db.execute(select(User).where(User.password_reset_token_hash == token_hash, User.is_active.is_(True)))
+
+    return result.scalar_one_or_none()
+
+async def save_password_reset_token(db: AsyncSession, user: User, token_hash: str, expires_at: datetime):
+    user.password_reset_token_hash = token_hash
+    user.password_reset_token_expiry = expires_at
+
+    await db.commit()
+    await db.refresh(user)
+
+    return user
+
+async def reset_password(db: AsyncSession, user: User, new_password_hash: str):
+    user.password_hash = new_password_hash
+
+    user.password_reset_token_hash = None
+    user.password_reset_token_expiry = None
+
+    user.refresh_token_hash = None
+
+    await db.commit()
+    await db.refresh(user)
+
+    return user
