@@ -10,6 +10,8 @@ import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
 import com.example.appscrum.data.remote.dto.auth.ProfileImageResponse
 import com.example.appscrum.data.remote.dto.auth.ChangePasswordRequest
+import com.example.appscrum.data.remote.dto.auth.ForgotPasswordRequest
+import com.example.appscrum.data.remote.dto.auth.ForgotPasswordResponse
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.http.Multipart
@@ -59,4 +61,7 @@ interface AuthApi {
 
     @PATCH("api/v1/auth/change-password")
     suspend fun changePassword(@Header("Authorization") authorization: String, @Body request: ChangePasswordRequest): Response<Unit>
+
+    @POST("api/v1/auth/forgot-password")
+    suspend fun forgotPassword(@Body request: ForgotPasswordRequest): ForgotPasswordResponse
 }

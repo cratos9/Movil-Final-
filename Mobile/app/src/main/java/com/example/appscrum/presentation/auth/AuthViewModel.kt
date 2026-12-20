@@ -11,6 +11,7 @@ import com.example.appscrum.data.remote.dto.auth.UserRegisterRequest
 import com.example.appscrum.data.remote.dto.auth.UserProfileDto
 import com.example.appscrum.data.remote.dto.auth.UserProfileUpdateRequest
 import com.example.appscrum.data.remote.dto.auth.ChangePasswordRequest
+import com.example.appscrum.data.remote.dto.auth.ForgotPasswordRequest
 import com.example.appscrum.data.repository.AuthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,7 +45,8 @@ data class AuthUiState(
     val isProfileImageDeleting: Boolean = false,
     val isLoggingOut: Boolean = false,
     val isChangingPassword: Boolean = false,
-    val passwordChangeSuccessful: Boolean = false
+    val passwordChangeSuccessful: Boolean = false,
+    val isForgotPasswordLoading: Boolean = false
 )
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
@@ -461,6 +463,30 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = getErrorMessage(exception))
+            }
+        }
+    }
+
+    fun forgotPassword(email: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isForgotPasswordLoading = true, errorMessage = null, successMessage = null)
+
+            try {
+                if (email.isBlank()) {
+                    throw IllegalArgumentException("El correo electrónico es obligatorio.")
+                }
+
+                repository.forgotPassword(ForgotPasswordRequest(email = email.trim())).let { response ->
+                    _uiState.value = _uiState.value.copy(isForgotPasswordLoading = false, successMessage = response.message)
+                }
+
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isForgotPasswordLoading = false,
+                    errorMessage = getErrorMessage(exception, mapOf(422 to "El correo electrónico no tiene un formato válido."))
+                )
             }
         }
     }
