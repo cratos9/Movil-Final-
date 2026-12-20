@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.appscrum.core.designsystem.theme.workflowAccent
 
 @Composable
-fun LoginScreen(viewModel: AuthViewModel, onLoginSuccess: () -> Unit, onRegisterClick: () -> Unit) {
+fun LoginScreen(viewModel: AuthViewModel, onLoginSuccess: () -> Unit, onRegisterClick: () -> Unit, onForgotPasswordClick: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
@@ -97,5 +97,7 @@ fun LoginScreen(viewModel: AuthViewModel, onLoginSuccess: () -> Unit, onRegister
         ) { Text(text = if (uiState.isLoading) { "Iniciando sesión..." } else { "Iniciar sesión" }) }
 
         TextButton(onClick = onRegisterClick, enabled = !uiState.isLoading) { Text(text = "Crear una cuenta", color = accent.secondary) }
+        TextButton(onClick = onForgotPasswordClick, enabled = !uiState.isLoading) { Text(text = "¿Olvidaste tu contraseña?", color = accent.secondary)
+        }
     }
 }
