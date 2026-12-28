@@ -113,9 +113,12 @@ internal fun Panel(
                                 it.id == reloj.ticketId
                             }?.title ?: "Tarea asignada") {
                                 Cronometro(reloj.inicio)
-
+                                var descripcion by rememberSaveable(reloj.id) { mutableStateOf("") }
+                                NotaTiempo(descripcion, !ocupado) { descripcion = it }
                                 Button(colors = ButtonDefaults.buttonColors(containerColor = accent.primary),
-                                    enabled = !ocupado, onClick = { modelo.detener(reloj.id) }) { Text("Detener y guardar") }
+                                    enabled = !ocupado, onClick = {
+                                        modelo.detener(reloj.id, descripcion.trim().takeIf { it.isNotEmpty() })
+                                    }) { Text("Detener y guardar") }
                             }
                         }
                         if (tareas.isEmpty()) Text("Sin tareas activas asignadas")
@@ -132,7 +135,7 @@ internal fun Panel(
                                     iniciar = { modelo.iniciar(id) },
                                     alternarHistorial = { modelo.alternarHistorial(id) },
                                     registro = datos.ultimoRegistro?.takeIf { it.first == id }?.second,
-                                    guardar = { modelo.guardar(id, it) }
+                                    guardar = { minutos, descripcion -> modelo.guardar(id, minutos, descripcion) }
                                 )
                             }
                         }
@@ -200,6 +203,15 @@ internal fun Panel(
 }
 
 @Composable
+private fun NotaTiempo(valor: String, habilitada: Boolean, cambiar: (String) -> Unit) {
+    OutlinedTextField(valor, { cambiar(it.take(300)) }, Modifier.fillMaxWidth(),
+        label = { Text("Actividad realizada (opcional)") }, enabled = habilitada,
+        maxLines = 3, colors = OutlinedTextFieldDefaults.colors(
+            focusedLabelColor = acento, focusedBorderColor = acento, cursorColor = acento
+        ))
+}
+
+@Composable
 private fun Preferencia(etiqueta: String, valor: Boolean, habilitada: Boolean, cambiar: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -237,16 +249,18 @@ private fun TarjetaTarea(
     iniciar: () -> Unit,
     alternarHistorial: () -> Unit,
     registro: Long?,
-    guardar: (Int) -> Unit,
+    guardar: (Int, String?) -> Unit,
 ) {
     val foco = androidx.compose.ui.platform.LocalFocusManager.current
     val accent = MaterialTheme.workflowAccent
     var valor by remember { mutableStateOf("") }
+    var descripcion by remember { mutableStateOf("") }
     val minutos = tarea.minutes
     var expandida by remember { mutableStateOf(false) }
     LaunchedEffect(registro) {
         if (registro != null && expandida) {
             valor = ""
+            descripcion = ""
             expandida = false
             foco.clearFocus()
         }
@@ -283,6 +297,7 @@ private fun TarjetaTarea(
                 }
             }
             if (expandida) {
+                NotaTiempo(descripcion, !ocupado) { descripcion = it }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(valor, { valor = it.filter(Char::isDigit).take(4) },
@@ -294,7 +309,7 @@ private fun TarjetaTarea(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
                     Button(colors = ButtonDefaults.buttonColors(containerColor = accent.primary),
                         enabled = (valor.toIntOrNull() ?: 0) in 1..1440 && !ocupado, onClick = {
-                        guardar(valor.toInt())
+                        guardar(valor.toInt(), descripcion.trim().takeIf { it.isNotEmpty() })
                     }) { Text("Guardar") }
                 }
             }

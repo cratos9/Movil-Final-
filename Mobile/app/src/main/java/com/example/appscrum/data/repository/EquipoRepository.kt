@@ -43,8 +43,11 @@ internal class EquipoRepository(
 
     suspend fun historial(id: String) = solicitar { api.historial(it, id) }
     suspend fun iniciar(id: String) = solicitar { api.iniciar(it, id) }
-    suspend fun detener(id: String) = solicitar { api.detener(it, id) }
-    suspend fun guardar(id: String, minutos: Int) = solicitar { api.guardar(it, id, RegistroTiempo(minutos)) }
+    suspend fun detener(id: String, descripcion: String? = null) = solicitar {
+        api.detener(it, id, descripcion?.let { valor -> mapOf("description" to valor) } ?: emptyMap())
+    }
+    suspend fun guardar(id: String, minutos: Int, descripcion: String? = null) =
+        solicitar { api.guardar(it, id, RegistroTiempo(minutos, descripcion)) }
     suspend fun avisos() = solicitar { api.avisos(it) }
     suspend fun leer(id: String) = solicitar { api.leer(it, id) }
     suspend fun preferencias() = solicitar { api.preferencias(it) }

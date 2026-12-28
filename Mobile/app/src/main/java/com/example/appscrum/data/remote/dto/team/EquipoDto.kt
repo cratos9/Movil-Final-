@@ -37,7 +37,10 @@ internal data class PreferenciasDto(
     @SerializedName("push_code_review") val revisiones: Boolean
 )
 
-internal data class RegistroTiempo(@SerializedName("reported_minutes") val minutos: Int)
+internal data class RegistroTiempo(
+    @SerializedName("reported_minutes") val minutos: Int,
+    val description: String? = null
+)
 internal data class Dispositivo(val token: String)
 
 internal data class CambioPreferencia(
