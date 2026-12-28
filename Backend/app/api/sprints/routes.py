@@ -58,3 +58,8 @@ async def cerrar(sprint_id: UUID, db: DB, usuario: Usuario) -> SprintResponse:
 @router.put("/sprints/{sprint_id}/tickets/{ticket_id}", summary="Incorporar tarea del backlog")
 async def incorporar(sprint_id: UUID, ticket_id: UUID, db: DB, usuario: Usuario) -> dict[str, UUID]:
     return await servicio.incorporar(db, usuario.id, sprint_id, ticket_id)
+
+
+@router.delete("/sprints/{sprint_id}/tickets/{ticket_id}", summary="Devolver tarea pendiente al backlog")
+async def devolver(sprint_id: UUID, ticket_id: UUID, db: DB, usuario: Usuario) -> dict[str, UUID | None]:
+    return await servicio.devolver(db, usuario.id, sprint_id, ticket_id)

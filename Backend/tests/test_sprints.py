@@ -185,5 +185,38 @@ class PruebasSprints(unittest.IsolatedAsyncioTestCase):
         self.db.commit.assert_not_awaited()
 
 
+    async def test_devolver_tarea_pendiente(self):
+        tarea = SimpleNamespace(id=uuid4(), sprint_id=self.identificador, status=TicketStatus.DOING)
+        with patch.object(servicio, "obtener", new=AsyncMock(return_value=self.sprint)) as obtener, \
+                patch.object(servicio.repositorio, "tarea", new=AsyncMock(return_value=tarea)), \
+                patch.object(servicio.repositorio, "mover") as mover:
+            resultado = await servicio.devolver(self.db, self.usuario, self.identificador, tarea.id)
+
+        obtener.assert_awaited_once_with(self.db, self.usuario, self.identificador, gestionar=True)
+        mover.assert_called_once_with(self.db, tarea, None, self.usuario)
+        self.assertEqual(resultado, {"sprint_id": None})
+        self.db.commit.assert_awaited_once()
+
+    async def test_rechazar_devolucion_tarea_ajena(self):
+        tarea = SimpleNamespace(id=uuid4(), sprint_id=uuid4(), status=TicketStatus.DOING)
+        with patch.object(servicio, "obtener", new=AsyncMock(return_value=self.sprint)), \
+                patch.object(servicio.repositorio, "tarea", new=AsyncMock(return_value=tarea)):
+            with self.assertRaises(HTTPException) as error:
+                await servicio.devolver(self.db, self.usuario, self.identificador, tarea.id)
+
+        self.assertEqual(error.exception.status_code, 404)
+        self.db.commit.assert_not_awaited()
+
+    async def test_rechazar_devolucion_tarea_terminada(self):
+        tarea = SimpleNamespace(id=uuid4(), sprint_id=self.identificador, status=TicketStatus.DONE)
+        with patch.object(servicio, "obtener", new=AsyncMock(return_value=self.sprint)), \
+                patch.object(servicio.repositorio, "tarea", new=AsyncMock(return_value=tarea)):
+            with self.assertRaises(HTTPException) as error:
+                await servicio.devolver(self.db, self.usuario, self.identificador, tarea.id)
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.db.commit.assert_not_awaited()
+
+
 if __name__ == "__main__":
     unittest.main()
