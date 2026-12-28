@@ -91,14 +91,14 @@ internal class EquipoViewModel(private val equipo: EquipoRepository) : ViewModel
         canal.send(EventoEquipo.INICIO)
     }
 
-    fun detener(id: String) = ejecutar {
-        equipo.detener(id)
+    fun detener(id: String, descripcion: String? = null) = ejecutar {
+        equipo.detener(id, descripcion)
         cargar()
     }
 
-    fun guardar(id: String, minutos: Int) = ejecutar {
+    fun guardar(id: String, minutos: Int, descripcion: String? = null) = ejecutar {
         require(minutos in 1..1440) { "Indica entre 1 y 1440 minutos" }
-        equipo.guardar(id, minutos)
+        equipo.guardar(id, minutos, descripcion)
         _uiState.update { it.copy(ultimoRegistro = id to ((it.ultimoRegistro?.second ?: 0L) + 1)) }
         cargar()
     }

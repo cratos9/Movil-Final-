@@ -193,5 +193,24 @@ class PruebasRegistroTiempo(unittest.IsolatedAsyncioTestCase):
         self.db.commit.assert_not_awaited()
 
 
+    async def test_registro_manual_con_descripcion(self):
+        datos = TimeEntryCreate(reported_minutes=15, description="Validacion de formularios")
+        with patch.object(servicio, "verificar", new=AsyncMock()):
+            resultado = await servicio.registrar(self.db, self.usuario, self.tarea, datos)
+
+        self.assertEqual(resultado.description, datos.description)
+        self.assertEqual(resultado.reported_minutes, 15)
+        self.db.commit.assert_awaited_once()
+
+    async def test_detener_cronometro_con_descripcion(self):
+        datos = TimeEntryFinish(description="Revision del historial")
+        with patch.object(servicio.repositorio, "bloquear_registro", new=AsyncMock(return_value=self.entrada)):
+            resultado = await servicio.detener(self.db, self.usuario, self.identificador, datos)
+
+        self.assertEqual(resultado.description, datos.description)
+        self.assertIsNotNone(resultado.ended_at)
+        self.db.commit.assert_awaited_once()
+
+
 if __name__ == "__main__":
     unittest.main()

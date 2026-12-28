@@ -88,6 +88,10 @@ class IntegracionEquipoTest {
         assertEquals(cuerpo(4), cuerpo(14))
         assertEquals("/api/v1/devices/fcm-token", solicitudes.last().url.encodedPath)
         assertEquals("POST", solicitudes.last().method)
+        api.guardar(header, "1", RegistroTiempo(15, "Validacion"))
+        assertEquals("""{"reported_minutes":15,"description":"Validacion"}""", cuerpo(solicitudes.lastIndex))
+        api.detener(header, "2", mapOf("description" to "Revisión"))
+        assertEquals("""{"description":"Revisión"}""", cuerpo(solicitudes.lastIndex))
         assertTrue(solicitudes.drop(1).all { it.header("Authorization") == "Bearer prueba" })
     }
 
