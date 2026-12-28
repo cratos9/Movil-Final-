@@ -47,6 +47,8 @@ internal class EquipoRepository(
     suspend fun guardar(id: String, minutos: Int) = solicitar { api.guardar(it, id, RegistroTiempo(minutos)) }
     suspend fun avisos() = solicitar { api.avisos(it) }
     suspend fun leer(id: String) = solicitar { api.leer(it, id) }
+    suspend fun revisores(id: String) = solicitar { api.revisores(it, id) }
+    suspend fun solicitarRevision(id: String, usuario: String) = solicitar { api.solicitarRevision(it, id, usuario) }
     suspend fun preferencias() = solicitar { api.preferencias(it) }
     suspend fun configurar(opciones: CambioPreferencia) = solicitar { api.configurar(it, opciones) }
     suspend fun registrar(token: String) = solicitar { api.registrar(it, Dispositivo(token)) }

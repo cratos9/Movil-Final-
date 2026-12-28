@@ -83,6 +83,19 @@ async def asignar_bug(db, tareas, identificador, usuario, destino):
     return {"assigned": True}
 
 
+async def revisores(db, identificador, usuario):
+    ticket = await repositorio.tarea(db, identificador, bloquear=False)
+    if not ticket:
+        raise HTTPException(404, "Tarea inexistente")
+    miembro = await repositorio.integrante(db, ticket.project_id, usuario)
+    if not miembro or not await repositorio.asignacion(db, identificador, usuario):
+        raise HTTPException(403, "La tarea debe estar asignada a un integrante activo")
+    if ticket.status == TicketStatus.DONE:
+        raise HTTPException(409, "La tarea ya está terminada")
+    excluir = ticket.reviewer_user_id if ticket.status == TicketStatus.CODE_REVIEW else None
+    return await repositorio.revisores(db, miembro.team_id, usuario, excluir)
+
+
 async def revisar(db, tareas, identificador, usuario, destino):
     ticket, _ = await verificar(db, identificador, usuario, destino)
     if not await repositorio.asignacion(db, identificador, usuario):

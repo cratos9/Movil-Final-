@@ -47,6 +47,7 @@ class IntegracionEquipoTest {
                 "/api/v1/users/me/notification-preferences" -> """{"push_critical_bug":false,"push_code_review":true}"""
                 "/api/v1/users/me/time-entries/tasks" -> """[{"id":"1","title":"Perfil","status":"to_do","project":"Portal","sprint":null,"minutes":30}]"""
                 "/api/v1/users/me/sprint-projects" -> """[{"id":"1","name":"Portal"}]"""
+                "/api/v1/notifications/tickets/1/reviewers" -> """[{"id":"2","full_name":"Revisor"}]"""
                 "/api/v1/notifications" -> """[{"id":"1","title":"Revisión","message":"Perfil","created_at":"2026-12-13","read_at":null}]"""
                 "/api/v1/tickets/1/time-entries" -> """[{"id":"2","ticket_id":"1","started_at":"2026-12-13","ended_at":null,"reported_minutes":0}]"""
                 else -> "[]"
@@ -89,6 +90,13 @@ class IntegracionEquipoTest {
         assertEquals("/api/v1/devices/fcm-token", solicitudes.last().url.encodedPath)
         assertEquals("POST", solicitudes.last().method)
         assertTrue(solicitudes.drop(1).all { it.header("Authorization") == "Bearer prueba" })
+        val revisores = api.revisores(header, "1")
+        assertEquals("2", revisores.single().id)
+        assertEquals("Revisor", revisores.single().nombre)
+        api.solicitarRevision(header, "1", revisores.single().id)
+        assertEquals("POST", solicitudes.last().method)
+        assertEquals("/api/v1/notifications/tickets/1/review/2", solicitudes.last().url.encodedPath)
+        assertTrue(solicitudes.takeLast(2).all { it.header("Authorization") == "Bearer prueba" })
     }
 
     @Test

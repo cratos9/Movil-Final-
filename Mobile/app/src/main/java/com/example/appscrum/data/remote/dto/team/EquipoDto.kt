@@ -44,3 +44,8 @@ internal data class CambioPreferencia(
     @SerializedName("push_critical_bug") val criticos: Boolean? = null,
     @SerializedName("push_code_review") val revisiones: Boolean? = null
 )
+
+internal data class RevisorDto(
+    val id: String,
+    @SerializedName("full_name") val nombre: String
+)

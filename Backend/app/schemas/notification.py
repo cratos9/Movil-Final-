@@ -25,3 +25,8 @@ class NotificationResponse(BaseModel):
     message: str
     read_at: AwareDatetime | None
     created_at: AwareDatetime
+
+
+class ReviewerResponse(BaseModel):
+    id: UUID
+    full_name: str

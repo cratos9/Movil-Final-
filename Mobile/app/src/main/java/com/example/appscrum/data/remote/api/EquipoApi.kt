@@ -7,6 +7,7 @@ import com.example.appscrum.data.remote.dto.team.EntradaDto
 import com.example.appscrum.data.remote.dto.team.PreferenciasDto
 import com.example.appscrum.data.remote.dto.team.ProyectoDto
 import com.example.appscrum.data.remote.dto.team.RegistroTiempo
+import com.example.appscrum.data.remote.dto.team.RevisorDto
 import com.example.appscrum.data.remote.dto.team.SprintDto
 import com.example.appscrum.data.remote.dto.team.TareaDto
 import retrofit2.Response
@@ -42,6 +43,12 @@ internal interface EquipoApi {
 
     @POST("api/v1/time-entries/{id}/finish")
     suspend fun detener(@Header("Authorization") auth: String, @Path("id") id: String, @Body datos: Map<String, String> = emptyMap())
+
+    @GET("api/v1/notifications/tickets/{id}/reviewers")
+    suspend fun revisores(@Header("Authorization") auth: String, @Path("id") id: String): List<RevisorDto>
+
+    @POST("api/v1/notifications/tickets/{id}/review/{usuario}")
+    suspend fun solicitarRevision(@Header("Authorization") auth: String, @Path("id") id: String, @Path("usuario") usuario: String)
 
     @GET("api/v1/notifications")
     suspend fun avisos(@Header("Authorization") auth: String): List<AvisoDto>

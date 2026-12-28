@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi import BackgroundTasks, HTTPException
 
-from models.enums import NotificationType
+from models.enums import NotificationType, TicketStatus
 from schemas.notification import NotificationPreferences
 from services import notification_service as servicio
 
@@ -112,6 +112,54 @@ class PruebasNotificaciones(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertEqual(resultado.read_at, fecha)
+
+
+    async def test_consultar_revisores_de_tarea_asignada(self):
+        equipo = uuid4()
+        anterior = uuid4()
+        self.ticket.project_id = uuid4()
+        self.ticket.status = TicketStatus.CODE_REVIEW
+        self.ticket.reviewer_user_id = anterior
+        personas = [{"id": uuid4(), "full_name": "Revisor"}]
+
+        with patch.object(servicio.repositorio, "tarea", new=AsyncMock(return_value=self.ticket)), \
+                patch.object(servicio.repositorio, "integrante", new=AsyncMock(return_value=SimpleNamespace(team_id=equipo))), \
+                patch.object(servicio.repositorio, "asignacion", new=AsyncMock(return_value=True)), \
+                patch.object(servicio.repositorio, "revisores", new=AsyncMock(return_value=personas)) as revisar:
+            resultado = await servicio.revisores(self.db, self.ticket.id, self.usuario)
+
+        self.assertEqual(resultado, personas)
+        revisar.assert_awaited_once_with(self.db, equipo, self.usuario, anterior)
+
+    async def test_rechazar_revisores_sin_asignacion(self):
+        self.ticket.project_id = uuid4()
+        with patch.object(servicio.repositorio, "tarea", new=AsyncMock(return_value=self.ticket)), \
+                patch.object(servicio.repositorio, "integrante", new=AsyncMock(return_value=SimpleNamespace(team_id=uuid4()))), \
+                patch.object(servicio.repositorio, "asignacion", new=AsyncMock(return_value=None)):
+            with self.assertRaises(HTTPException) as error:
+                await servicio.revisores(self.db, self.ticket.id, self.usuario)
+
+        self.assertEqual(error.exception.status_code, 403)
+
+    async def test_rechazar_revisores_sin_membresia(self):
+        self.ticket.project_id = uuid4()
+        with patch.object(servicio.repositorio, "tarea", new=AsyncMock(return_value=self.ticket)), \
+                patch.object(servicio.repositorio, "integrante", new=AsyncMock(return_value=None)):
+            with self.assertRaises(HTTPException) as error:
+                await servicio.revisores(self.db, self.ticket.id, self.usuario)
+
+        self.assertEqual(error.exception.status_code, 403)
+
+    async def test_rechazar_revisores_de_tarea_terminada(self):
+        self.ticket.project_id = uuid4()
+        self.ticket.status = TicketStatus.DONE
+        with patch.object(servicio.repositorio, "tarea", new=AsyncMock(return_value=self.ticket)), \
+                patch.object(servicio.repositorio, "integrante", new=AsyncMock(return_value=SimpleNamespace(team_id=uuid4()))), \
+                patch.object(servicio.repositorio, "asignacion", new=AsyncMock(return_value=True)):
+            with self.assertRaises(HTTPException) as error:
+                await servicio.revisores(self.db, self.ticket.id, self.usuario)
+
+        self.assertEqual(error.exception.status_code, 409)
 
 
 if __name__ == "__main__":

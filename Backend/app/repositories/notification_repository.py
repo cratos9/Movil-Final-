@@ -54,8 +54,8 @@ async def obtener(db, usuario, identificador):
     ).with_for_update())
 
 
-async def tarea(db, identificador):
-    return await db.get(Ticket, identificador, with_for_update=True)
+async def tarea(db, identificador, bloquear=True):
+    return await db.get(Ticket, identificador, with_for_update=bloquear)
 
 
 async def asignacion(db, ticket, usuario):
@@ -70,3 +70,17 @@ async def integrante(db, proyecto, usuario):
         TeamMember.status == MembershipStatus.ACTIVE, User.is_active.is_(True)
     )
     return await db.scalar(consulta)
+
+
+async def revisores(db, equipo, usuario, excluir=None):
+    consulta = select(User.id, User.full_name).join(
+        TeamMember, TeamMember.user_id == User.id
+    ).where(
+        TeamMember.team_id == equipo,
+        TeamMember.status == MembershipStatus.ACTIVE,
+        User.is_active.is_(True),
+        User.id != usuario,
+    ).order_by(User.full_name, User.id)
+    if excluir is not None:
+        consulta = consulta.where(User.id != excluir)
+    return (await db.execute(consulta)).mappings().all()
