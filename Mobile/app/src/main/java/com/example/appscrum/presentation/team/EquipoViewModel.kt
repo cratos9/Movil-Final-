@@ -7,6 +7,7 @@ import com.example.appscrum.data.remote.dto.team.AvisoDto
 import com.example.appscrum.data.remote.dto.team.CambioPreferencia
 import com.example.appscrum.data.remote.dto.team.EntradaDto
 import com.example.appscrum.data.remote.dto.team.PreferenciasDto
+import com.example.appscrum.data.remote.dto.team.RevisorDto
 import com.example.appscrum.data.remote.dto.team.TareaDto
 import com.example.appscrum.data.repository.EquipoRepository
 import com.example.appscrum.data.repository.SprintProyecto
@@ -24,6 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
+internal data class RevisionPendiente(val tareaId: String, val titulo: String, val revisores: List<RevisorDto>)
+
 internal data class EquipoUiState(
     val tareas: List<TareaDto> = emptyList(),
     val activo: EntradaDto? = null,
@@ -34,7 +37,9 @@ internal data class EquipoUiState(
     val ocupado: Boolean = false,
     val mensaje: String = "",
     val estadoPush: String = "Bandeja interna · Firebase sin configurar",
-    val ultimoRegistro: Pair<String, Long>? = null
+    val ultimoRegistro: Pair<String, Long>? = null,
+    val revision: RevisionPendiente? = null,
+    val confirmacion: String = ""
 ) {
     val pendientes get() = avisos.count { it.lectura == null }
     val variosProyectos get() = tareas.map { it.project }.distinct().size > 1
@@ -54,7 +59,7 @@ internal class EquipoViewModel(private val equipo: EquipoRepository) : ViewModel
 
     private fun ejecutar(accion: suspend () -> Unit) {
         if (_uiState.value.ocupado) return
-        _uiState.update { it.copy(ocupado = true, mensaje = "") }
+        _uiState.update { it.copy(ocupado = true, mensaje = "", confirmacion = "") }
         viewModelScope.launch {
             try {
                 accion()
@@ -100,6 +105,23 @@ internal class EquipoViewModel(private val equipo: EquipoRepository) : ViewModel
         require(minutos in 1..1440) { "Indica entre 1 y 1440 minutos" }
         equipo.guardar(id, minutos)
         _uiState.update { it.copy(ultimoRegistro = id to ((it.ultimoRegistro?.second ?: 0L) + 1)) }
+        cargar()
+    }
+
+    fun elegirRevision(tarea: TareaDto) = ejecutar {
+        val revisores = equipo.revisores(tarea.id)
+        _uiState.update { it.copy(revision = RevisionPendiente(tarea.id, tarea.title, revisores)) }
+    }
+
+    fun cancelarRevision() {
+        if (!_uiState.value.ocupado) _uiState.update { it.copy(revision = null, mensaje = "") }
+    }
+
+    fun solicitarRevision(usuario: String) = ejecutar {
+        val revision = _uiState.value.revision ?: return@ejecutar
+        require(revision.revisores.any { it.id == usuario }) { "Selecciona un integrante disponible" }
+        equipo.solicitarRevision(revision.tareaId, usuario)
+        _uiState.update { it.copy(revision = null, confirmacion = "Revisión solicitada") }
         cargar()
     }
 

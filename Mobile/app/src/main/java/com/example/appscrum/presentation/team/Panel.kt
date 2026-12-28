@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -102,6 +103,7 @@ internal fun Panel(
                 }
                 if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth(), color = acento, trackColor = MaterialTheme.colorScheme.surfaceVariant)
                 if (datos.mensaje.isNotEmpty()) Text(datos.mensaje, color = MaterialTheme.colorScheme.error)
+                if (datos.confirmacion.isNotEmpty()) Text(datos.confirmacion, color = acento)
                 Text(listOf("Mis tareas", "Sprints", "Avisos")[seccion],
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(correo.trim(), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodySmall)
@@ -129,6 +131,7 @@ internal fun Panel(
                                     ocupado = ocupado,
                                     puedeIniciar = datos.activo == null,
                                     entradas = datos.historial?.takeIf { it.first == id }?.second,
+                                    solicitarRevision = { modelo.elegirRevision(tarea) },
                                     iniciar = { modelo.iniciar(id) },
                                     alternarHistorial = { modelo.alternarHistorial(id) },
                                     registro = datos.ultimoRegistro?.takeIf { it.first == id }?.second,
@@ -197,6 +200,9 @@ internal fun Panel(
             }
         }
     }
+    datos.revision?.let {
+        DialogoRevision(it, ocupado, datos.mensaje, modelo::cancelarRevision, modelo::solicitarRevision)
+    }
 }
 
 @Composable
@@ -234,6 +240,7 @@ private fun TarjetaTarea(
     ocupado: Boolean,
     puedeIniciar: Boolean,
     entradas: List<EntradaDto>?,
+    solicitarRevision: () -> Unit,
     iniciar: () -> Unit,
     alternarHistorial: () -> Unit,
     registro: Long?,
@@ -298,6 +305,8 @@ private fun TarjetaTarea(
                     }) { Text("Guardar") }
                 }
             }
+            TextButton(colors = ButtonDefaults.textButtonColors(contentColor = acento),
+                enabled = !ocupado, onClick = solicitarRevision) { Text("Solicitar revisión") }
             if (entradas != null) {
                 if (entradas.isEmpty()) Text("Sin registros")
                 entradas.forEach { entrada ->
@@ -310,4 +319,42 @@ private fun TarjetaTarea(
             }
         }
     }
+}
+
+@Composable
+private fun DialogoRevision(
+    revision: RevisionPendiente,
+    ocupado: Boolean,
+    mensaje: String,
+    cancelar: () -> Unit,
+    confirmar: (String) -> Unit
+) {
+    var seleccionado by remember(revision.tareaId) { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!ocupado) cancelar() },
+        title = { Text("Solicitar revisión de código") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(revision.titulo, fontWeight = FontWeight.SemiBold)
+                if (revision.revisores.isEmpty()) Text("No hay integrantes disponibles para revisar esta tarea.")
+                revision.revisores.forEach { revisor ->
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !ocupado) { seleccionado = revisor.id },
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = seleccionado == revisor.id, enabled = !ocupado,
+                            onClick = { seleccionado = revisor.id })
+                        Text(revisor.nombre)
+                    }
+                }
+                if (mensaje.isNotEmpty()) Text(mensaje, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !ocupado && seleccionado != null,
+                onClick = { seleccionado?.let(confirmar) }) { Text("Solicitar") }
+        },
+        dismissButton = {
+            TextButton(enabled = !ocupado, onClick = cancelar) { Text("Cancelar") }
+        }
+    )
 }

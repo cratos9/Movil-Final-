@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.dependencies.auth import get_current_user
 from database.base import get_db
 from models import User
-from schemas.notification import DeviceRegistration, NotificationPreferences, NotificationResponse
+from schemas.notification import DeviceRegistration, NotificationPreferences, NotificationResponse, ReviewerResponse
 from services import notification_service as servicio
 
 router = APIRouter(tags=["Notifications"])
@@ -48,6 +48,11 @@ async def configurar(datos: NotificationPreferences, db: DB, usuario: Usuario) -
 @router.post("/notifications/tickets/{ticket_id}/critical/{user_id}", summary="Asignar bug crítico y avisar")
 async def asignar_bug(ticket_id: UUID, user_id: UUID, db: DB, usuario: Usuario, tareas: BackgroundTasks):
     return await servicio.asignar_bug(db, tareas, ticket_id, usuario.id, user_id)
+
+
+@router.get("/notifications/tickets/{ticket_id}/reviewers", summary="Consultar integrantes disponibles para revisión")
+async def revisores(ticket_id: UUID, db: DB, usuario: Usuario) -> list[ReviewerResponse]:
+    return await servicio.revisores(db, ticket_id, usuario.id)
 
 
 @router.post("/notifications/tickets/{ticket_id}/review/{user_id}", summary="Solicitar revisión de código")
