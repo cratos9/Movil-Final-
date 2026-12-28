@@ -97,3 +97,15 @@ async def incorporar(db, usuario, identificador, ticket_id):
     repositorio.mover(db, ticket, identificador, usuario)
     await db.commit()
     return {"sprint_id": identificador}
+
+
+async def devolver(db, usuario, identificador, ticket_id):
+    sprint = await obtener(db, usuario, identificador, gestionar=True)
+    ticket = await repositorio.tarea(db, sprint.project_id, ticket_id)
+    if not ticket or ticket.sprint_id != identificador:
+        raise HTTPException(404, "La tarea no pertenece a este sprint")
+    if ticket.status == TicketStatus.DONE:
+        raise HTTPException(409, "La tarea ya está terminada")
+    repositorio.mover(db, ticket, None, usuario)
+    await db.commit()
+    return {"sprint_id": None}
